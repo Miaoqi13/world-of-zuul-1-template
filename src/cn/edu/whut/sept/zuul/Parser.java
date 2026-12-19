@@ -2,17 +2,27 @@ package cn.edu.whut.sept.zuul;
 
 import java.util.Scanner;
 
+/**
+ * 该类从终端读取用户输入，并将其解析为命令对象。
+ */
 public class Parser
 {
     private CommandWords commands;
     private Scanner reader;
 
+    /**
+     * 创建解析器，并初始化命令词集合和输入扫描器。
+     */
     public Parser()
     {
         commands = new CommandWords();
         reader = new Scanner(System.in);
     }
 
+    /**
+     * 读取一行用户输入并解析为命令。
+     * @return 解析得到的命令对象
+     */
     public Command getCommand()
     {
         String inputLine;
@@ -39,6 +49,9 @@ public class Parser
         }
     }
 
+    /**
+     * 显示所有合法命令。
+     */
     public void showCommands()
     {
         commands.showAll();
