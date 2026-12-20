@@ -95,6 +95,8 @@ mvn test
 
 共 20 个测试，全部通过。此外新增 `.github/workflows/maven.yml`，在 push 和创建 PR 时运行 `mvn test`。
 
+模板自带的 `Lint Code Base` 使用 super-linter 的默认 Java/Checkstyle 规则，其中要求左花括号与语句同行、为字段补充 Javadoc 等。本工程保持样例代码原有的花括号风格，没有按该规则重排代码；命令与逻辑验证以 Maven 的 `mvn test` 和 `Maven Tests` 工作流为准。
+
 ## 6 后续工作
 
 1. 增加房间物品和 `look` 命令。
