@@ -6,7 +6,7 @@
 
 ## 1 原工程运行
 
-原工程为 Java 实现的控制台文本冒险游戏，源码位于 `src/cn/edu/whut/sept/zuul`，入口类为 `Main`。项目未提供 Maven 或 Gradle 构建配置，当前使用 `javac` 编译：
+原工程为 Java 实现的控制台文本冒险游戏，源码位于 `src/cn/edu/whut/sept/zuul`，入口类为 `Main`。原工程最初未提供 Maven 或 Gradle 构建配置，当前工程已增加 Maven 配置；原始版本使用 `javac` 编译：
 
 ```powershell
 New-Item -ItemType Directory -Force out | Out-Null
@@ -14,9 +14,9 @@ javac -encoding UTF-8 -d out (Get-ChildItem -Recurse src -Filter *.java).FullNam
 java -cp out cn.edu.whut.sept.zuul.Main
 ```
 
-启动后玩家位于 `outside`。当前仅支持 `help`、`go`、`quit` 三个命令。执行 `go east` 可进入 `theater`，`go west` 返回 `outside`；执行 `go south` 进入 `lab`，再执行 `go east` 到达 `office`。不存在的命令、没有出口的方向以及缺少方向的 `go` 会输出错误提示；`quit` 结束游戏。
+启动后玩家位于 `outside`。当前支持 `help`、`go`、`quit` 三个命令。执行 `go east` 可进入 `theater`，`go west` 返回 `outside`；执行 `go south` 进入 `lab`，再执行 `go east` 到达 `office`。不存在的命令、没有出口的方向以及缺少方向的 `go` 会输出错误提示；`quit` 结束游戏。
 
-## 2 代码结构
+## 2 原工程代码结构
 
 原工程源码已补充 Javadoc 注释。类职责、类间关系和运行流程如下。
 
@@ -55,19 +55,49 @@ java -cp out cn.edu.whut.sept.zuul.Main
 | `lab` | in a computing lab | `north` → `outside`，`east` → `office` |
 | `office` | in the computing admin office | `west` → `lab` |
 
-## 3 问题与改进项
+## 3 原工程的问题与改进项
 
 | 编号 | 问题 | 位置 | 改进方向 |
 |---|---|---|---|
 | P-01 | 使用连续的 `if/else if` 按命令词分派，新增命令需要修改该方法 | `Game.processCommand()` | 引入命令处理器接口和映射表，将命令分派与主流程分离 |
-| P-02 | 合法命令词在 `CommandWords` 和 `Game` 的条件分支中分别维护，新增命令需要同时修改 | `CommandWords`、`Game.processCommand()` | 统一命令定义和分派注册，减少两处不一致的风险 |
+| P-02 | 合法命令词在 `CommandWords` 和 `Game` 的命令分派处分别维护，新增命令需要同时修改 | `CommandWords`、`Game` | 统一命令定义和分派注册，减少两处不一致的风险 |
 | P-03 | 直接读取 `System.in` 并向 `System.out` 输出，输入输出无法替换 | `Parser`、`Game` | 通过构造器注入输入流和输出流，便于编写单元测试 |
 | P-04 | 没有独立的玩家对象、房间物品和移动历史 | 领域模型 | 增加 `Player`、`Item` 及房间历史栈，支持背包、负重、物品查看和回退 |
 | P-05 | 项目没有构建配置和测试目录，现有行为只能通过手工运行验证 | 工程配置 | 增加 Maven 和 JUnit 5，补充面向各命令的单元测试 |
 
-## 4 后续工作
+P-01 和 P-05 已分别在后续的重构和测试工作中处理，其余问题保留到后续阶段。
 
-1. 重构命令分派，保持 `help`、`go`、`quit` 的行为不变，并增加回归测试。
-2. 增加房间物品和 `look` 命令；增加 `Player`、背包、`take`、`drop`、`drop all`、`items`，以及 magic cookie 和 `eat cookie`。
+## 4 命令分派重构
+
+`Game.processCommand()` 原来用多个 `if/else if` 判断 `help`、`go`、`quit`。重构后新增 `CommandHandler` 接口，以及 `HelpHandler`、`GoHandler`、`QuitHandler` 三个实现类。`Game` 在构造时创建处理器映射，并注册命令词与处理器的对应关系。
+
+`processCommand()` 现在先检查命令是否可识别，再根据命令词从映射中查找处理器并调用 `execute()`。帮助、移动、退出和错误提示的输出与原工程一致。`Game` 中的 `printHelp()`、`goRoom()`、`quit()` 由 `private` 调整为包内可见，供处理器调用；`processCommand()` 也改为包内可见，便于测试直接调用。
+
+该改动处理了 P-01。命令词列表仍由 `CommandWords` 维护，处理器映射在 `Game` 中注册，P-02 留待后续处理。
+
+## 5 构建与单元测试
+
+新增 `pom.xml`，使用 Maven 3.9 和 JUnit 5.11.4；源码目录保持为 `src`，测试代码放在 `test`。在项目根目录执行：
+
+```bash
+mvn test
+```
+
+本次测试类及覆盖内容如下：
+
+| 测试类 | 覆盖内容 |
+|---|---|
+| `CommandTest` | 命令对象保存命令词和第二个单词 |
+| `CommandWordsTest` | 合法与非法命令判断 |
+| `ParserTest` | 命令解析、未知命令、空行和多余单词 |
+| `RoomTest` | 房间描述和出口查询 |
+| `GameCommandTest` | 帮助、移动、退出、未知命令和参数错误 |
+
+共 20 个测试，全部通过。此外新增 `.github/workflows/maven.yml`，在推送到 `master` 和创建 PR 时运行 `mvn test`。
+
+## 6 后续工作
+
+1. 增加房间物品和 `look` 命令。
+2. 增加 `Player`、背包、`take`、`drop`、`drop all`、`items`，以及 magic cookie 和 `eat cookie`。
 3. 记录房间移动历史，实现支持多级回退的 `back`。
-4. 补充单元测试、Javadoc、扩展后的 UML 类图及功能说明。
+4. 补充扩展后的 UML 类图、新功能的单元测试和功能说明。
