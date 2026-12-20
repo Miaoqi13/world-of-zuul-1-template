@@ -1,5 +1,8 @@
 package cn.edu.whut.sept.zuul;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * 该类是“World-of-Zuul”应用程序的主类。
  * 《World of Zuul》是一款简单的文本冒险游戏。用户可以在一些房间组成的迷宫中探险。
@@ -17,6 +20,7 @@ public class Game
 {
     private Parser parser;
     private Room currentRoom;
+    private Map<String, CommandHandler> commandHandlers;
 
     /**
      * 创建游戏并初始化内部数据和解析器.
@@ -24,7 +28,19 @@ public class Game
     public Game()
     {
         createRooms();
+        createCommandHandlers();
         parser = new Parser();
+    }
+
+    /**
+     * 创建各命令对应的处理器.
+     */
+    private void createCommandHandlers()
+    {
+        commandHandlers = new HashMap<>();
+        commandHandlers.put("help", new HelpHandler());
+        commandHandlers.put("go", new GoHandler());
+        commandHandlers.put("quit", new QuitHandler());
     }
 
     /**
@@ -94,27 +110,19 @@ public class Game
      * @param command 待处理的游戏指令，由解析器从用户输入内容生成.
      * @return 如果执行的是游戏结束指令，则返回true，否则返回false.
      */
-    private boolean processCommand(Command command)
+    boolean processCommand(Command command)
     {
-        boolean wantToQuit = false;
-
         if(command.isUnknown()) {
             System.out.println("I don't know what you mean...");
             return false;
         }
 
-        String commandWord = command.getCommandWord();
-        if (commandWord.equals("help")) {
-            printHelp();
+        CommandHandler handler = commandHandlers.get(command.getCommandWord());
+        if (handler == null) {
+            System.out.println("I don't know what you mean...");
+            return false;
         }
-        else if (commandWord.equals("go")) {
-            goRoom(command);
-        }
-        else if (commandWord.equals("quit")) {
-            wantToQuit = quit(command);
-        }
-        // else command not recognised.
-        return wantToQuit;
+        return handler.execute(this, command);
     }
 
     // implementations of user commands:
@@ -123,7 +131,7 @@ public class Game
      * 执行help指令，在终端打印游戏帮助信息.
      * 此处会输出游戏中用户可以输入的命令列表
      */
-    private void printHelp()
+    void printHelp()
     {
         System.out.println("You are lost. You are alone. You wander");
         System.out.println("around at the university.");
@@ -138,7 +146,7 @@ public class Game
      *
      * @param command 用户输入的go命令，其第二个单词表示移动方向
      */
-    private void goRoom(Command command)
+    void goRoom(Command command)
     {
         if(!command.hasSecondWord()) {
             // if there is no second word, we don't know where to go...
@@ -166,7 +174,7 @@ public class Game
      * @param command 用户输入的quit命令
      * @return 如果游戏需要退出则返回true，否则返回false.
      */
-    private boolean quit(Command command)
+    boolean quit(Command command)
     {
         if(command.hasSecondWord()) {
             System.out.println("Quit what?");
