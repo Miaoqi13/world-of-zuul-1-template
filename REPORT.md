@@ -93,7 +93,7 @@ mvn test
 | `RoomTest` | 房间描述和出口查询 |
 | `GameCommandTest` | 帮助、移动、退出、未知命令和参数错误 |
 
-共 20 个测试，全部通过。此外新增 `.github/workflows/maven.yml`，在推送到 `master` 和创建 PR 时运行 `mvn test`。
+共 20 个测试，全部通过。此外新增 `.github/workflows/maven.yml`，在 push 和创建 PR 时运行 `mvn test`。
 
 ## 6 后续工作
 
