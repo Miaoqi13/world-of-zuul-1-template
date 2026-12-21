@@ -39,7 +39,7 @@ class ParserTest
     {
         System.setIn(new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)));
         System.setOut(new PrintStream(new ByteArrayOutputStream()));
-        return new Parser(Arrays.asList("go", "quit", "help")).getCommand();
+        return new Parser(Arrays.asList("go", "quit", "help", "look")).getCommand();
     }
 
     @Test
@@ -59,6 +59,16 @@ class ParserTest
         Command command = parse("help");
 
         assertEquals("help", command.getCommandWord());
+        assertNull(command.getSecondWord());
+        assertFalse(command.hasSecondWord());
+    }
+
+    @Test
+    void parsesLookCommand()
+    {
+        Command command = parse("look");
+
+        assertEquals("look", command.getCommandWord());
         assertNull(command.getSecondWord());
         assertFalse(command.hasSecondWord());
     }

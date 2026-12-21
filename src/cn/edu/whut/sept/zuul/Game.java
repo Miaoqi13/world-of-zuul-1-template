@@ -19,7 +19,7 @@ import java.util.Map;
 public class Game
 {
     private Parser parser;
-    private Room currentRoom;
+    private Player player;
     private Map<String, CommandHandler> commandHandlers;
 
     /**
@@ -27,7 +27,8 @@ public class Game
      */
     public Game()
     {
-        createRooms();
+        Room startRoom = createRooms();
+        player = new Player("Player", startRoom, 10);
         createCommandHandlers();
         parser = new Parser(commandHandlers.keySet());
     }
@@ -41,12 +42,14 @@ public class Game
         commandHandlers.put("go", new GoHandler());
         commandHandlers.put("quit", new QuitHandler());
         commandHandlers.put("help", new HelpHandler());
+        commandHandlers.put("look", new LookHandler());
     }
 
     /**
      * 创建所有房间对象并连接其出口用以构建迷宫.
+     * @return 起始房间
      */
-    private void createRooms()
+    private Room createRooms()
     {
         Room outside, theater, pub, lab, office;
 
@@ -71,7 +74,11 @@ public class Game
 
         office.setExit("west", lab);
 
-        currentRoom = outside;  // start game outside
+        theater.addItem(new Item("chalk", "a piece of chalk", 1));
+        lab.addItem(new Item("book", "a programming book", 2));
+        office.addItem(new Item("folder", "a document folder", 1));
+
+        return outside;
     }
 
     /**
@@ -102,7 +109,7 @@ public class Game
         System.out.println("World of Zuul is a new, incredibly boring adventure game.");
         System.out.println("Type 'help' if you need help.");
         System.out.println();
-        System.out.println(currentRoom.getLongDescription());
+        System.out.println(player.getCurrentRoom().getLongDescription());
     }
 
     /**
@@ -157,15 +164,23 @@ public class Game
         String direction = command.getSecondWord();
 
         // Try to leave current room.
-        Room nextRoom = currentRoom.getExit(direction);
+        Room nextRoom = player.getCurrentRoom().getExit(direction);
 
         if (nextRoom == null) {
             System.out.println("There is no door!");
         }
         else {
-            currentRoom = nextRoom;
-            System.out.println(currentRoom.getLongDescription());
+            player.setCurrentRoom(nextRoom);
+            System.out.println(player.getCurrentRoom().getLongDescription());
         }
+    }
+
+    /**
+     * 执行look指令，显示当前房间的完整描述.
+     */
+    void look()
+    {
+        System.out.println(player.getCurrentRoom().getLongDescription());
     }
 
     /**
