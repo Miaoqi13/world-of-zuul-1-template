@@ -50,6 +50,7 @@ class GameCommandTest
         assertFalse(finished);
         assertTrue(output.contains("Your command words are:"));
         assertTrue(output.contains("go"));
+        assertTrue(output.contains("look"));
     }
 
     @Test
@@ -59,6 +60,17 @@ class GameCommandTest
 
         assertFalse(finished);
         assertTrue(output.contains("in a lecture theater"));
+    }
+
+    @Test
+    void lookCommandShowsRoomItems() throws Exception
+    {
+        execute(new Command("go", "east"));
+        String output = execute(new Command("look", null));
+
+        assertFalse(finished);
+        assertTrue(output.contains("in a lecture theater"));
+        assertTrue(output.contains("chalk"));
     }
 
     @Test

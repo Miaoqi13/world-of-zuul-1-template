@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CommandWordsTest
 {
-    private final CommandWords words = new CommandWords(Arrays.asList("go", "quit", "help"));
+    private final CommandWords words = new CommandWords(Arrays.asList("go", "quit", "help", "look"));
 
     @Test
     void acceptsValidCommands()
@@ -17,12 +17,13 @@ class CommandWordsTest
         assertTrue(words.isCommand("go"));
         assertTrue(words.isCommand("help"));
         assertTrue(words.isCommand("quit"));
+        assertTrue(words.isCommand("look"));
     }
 
     @Test
     void rejectsInvalidCommands()
     {
-        assertFalse(words.isCommand("look"));
+        assertFalse(words.isCommand("jump"));
         assertFalse(words.isCommand(null));
     }
 
