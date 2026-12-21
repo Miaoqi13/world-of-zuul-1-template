@@ -1,6 +1,6 @@
 package cn.edu.whut.sept.zuul;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -29,7 +29,7 @@ public class Game
     {
         createRooms();
         createCommandHandlers();
-        parser = new Parser();
+        parser = new Parser(commandHandlers.keySet());
     }
 
     /**
@@ -37,10 +37,10 @@ public class Game
      */
     private void createCommandHandlers()
     {
-        commandHandlers = new HashMap<>();
-        commandHandlers.put("help", new HelpHandler());
+        commandHandlers = new LinkedHashMap<>();
         commandHandlers.put("go", new GoHandler());
         commandHandlers.put("quit", new QuitHandler());
+        commandHandlers.put("help", new HelpHandler());
     }
 
     /**
