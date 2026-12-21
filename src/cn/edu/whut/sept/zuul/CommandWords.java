@@ -1,20 +1,23 @@
 package cn.edu.whut.sept.zuul;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+
 /**
  * 该类保存游戏中所有合法命令词，并提供查询和显示方法。
  */
 public class CommandWords
 {
-    private static final String[] validCommands = {
-            "go", "quit", "help"
-    };
+    private final List<String> validCommands;
 
     /**
-     * 创建一个命令词集合。
+     * 根据传入的命令词创建命令词集合。
+     * @param commands 合法命令词
      */
-    public CommandWords()
+    public CommandWords(Collection<String> commands)
     {
-        // nothing to do at the moment...
+        validCommands = new ArrayList<>(commands);
     }
 
     /**
@@ -24,8 +27,8 @@ public class CommandWords
      */
     public boolean isCommand(String aString)
     {
-        for(int i = 0; i < validCommands.length; i++) {
-            if(validCommands[i].equals(aString))
+        for(String command : validCommands) {
+            if(command.equals(aString))
                 return true;
         }
         return false;
@@ -36,7 +39,7 @@ public class CommandWords
      */
     public void showAll()
     {
-        for(String command: validCommands) {
+        for(String command : validCommands) {
             System.out.print(command + "  ");
         }
         System.out.println();
