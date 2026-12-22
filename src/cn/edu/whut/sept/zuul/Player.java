@@ -1,12 +1,14 @@
 package cn.edu.whut.sept.zuul;
 
+import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 玩家类，保存玩家的姓名、当前位置、随身物品和负重上限。
+ * 玩家类，保存玩家的姓名、当前位置、随身物品、负重上限和移动历史。
  */
 public class Player
 {
@@ -14,6 +16,7 @@ public class Player
     private Room currentRoom;
     private Map<String, Item> inventory;
     private int capacity;
+    private Deque<Room> roomHistory;
 
     /**
      * 创建一个玩家。
@@ -27,6 +30,7 @@ public class Player
         this.currentRoom = currentRoom;
         this.capacity = capacity;
         inventory = new LinkedHashMap<>();
+        roomHistory = new ArrayDeque<>();
     }
 
     /**
@@ -48,12 +52,26 @@ public class Player
     }
 
     /**
-     * 设置玩家当前所在房间。
-     * @param currentRoom 新的当前房间
+     * 移动到新的房间，并记录原来的房间。
+     * @param newRoom 新的房间
      */
-    public void setCurrentRoom(Room currentRoom)
+    public void moveTo(Room newRoom)
     {
-        this.currentRoom = currentRoom;
+        roomHistory.addLast(currentRoom);
+        currentRoom = newRoom;
+    }
+
+    /**
+     * 返回上一个房间。
+     * @return 存在上一个房间时返回 true，否则返回 false
+     */
+    public boolean goBack()
+    {
+        if (roomHistory.isEmpty()) {
+            return false;
+        }
+        currentRoom = roomHistory.removeLast();
+        return true;
     }
 
     /**
