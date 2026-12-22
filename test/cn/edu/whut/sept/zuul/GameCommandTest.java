@@ -51,6 +51,8 @@ class GameCommandTest
         assertTrue(output.contains("Your command words are:"));
         assertTrue(output.contains("go"));
         assertTrue(output.contains("look"));
+        assertTrue(output.contains("take"));
+        assertTrue(output.contains("back"));
     }
 
     @Test

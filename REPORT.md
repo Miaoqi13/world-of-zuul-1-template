@@ -65,15 +65,15 @@ java -cp out cn.edu.whut.sept.zuul.Main
 | P-04 | 没有独立的玩家对象、房间物品和移动历史 | 领域模型 | 增加 `Player`、`Item` 及房间历史栈，支持背包、负重、物品查看和回退 |
 | P-05 | 项目没有构建配置和测试目录，现有行为只能通过手工运行验证 | 工程配置 | 增加 Maven 和 JUnit 5，补充面向各命令的单元测试 |
 
-P-01、P-02 和 P-05 已在后续的重构和测试工作中处理。P-04 中的 `Player`、`Item` 和房间物品已在第 6 节实现，移动历史仍待后续补充。
+P-01、P-02、P-04 和 P-05 已在后续的重构、模型和测试工作中处理，P-03 仍待后续改进。
 
 ## 4 命令分派与注册重构
 
-`Game.processCommand()` 原来用多个 `if/else if` 判断 `help`、`go`、`quit`。重构后新增 `CommandHandler` 接口及 `HelpHandler`、`GoHandler`、`QuitHandler`、`LookHandler` 四个实现类。`Game` 在构造时创建处理器映射，并注册命令词与处理器的对应关系。
+`Game.processCommand()` 原来用多个 `if/else if` 判断 `help`、`go`、`quit`。重构后引入 `CommandHandler` 接口及 `HelpHandler`、`GoHandler`、`QuitHandler` 三个初始实现类；后续功能继续按同一接口添加了 `LookHandler`、`TakeHandler`、`DropHandler`、`ItemsHandler`、`EatHandler` 和 `BackHandler`。`Game` 在构造时创建处理器映射，并注册命令词与处理器的对应关系。
 
-`processCommand()` 现在先检查命令是否可识别，再根据命令词从映射中查找处理器并调用 `execute()`。帮助、移动、退出和错误提示的输出与原工程一致；新增的 `look` 命令输出当前房间的完整描述。`Game` 中的 `printHelp()`、`goRoom()`、`quit()` 由 `private` 调整为包内可见，供处理器调用；`processCommand()` 也改为包内可见，便于测试直接调用。
+`processCommand()` 现在先检查命令是否可识别，再根据命令词从映射中查找处理器并调用 `execute()`。帮助、移动、退出和错误提示的输出与原工程一致；后续新增命令的输出由对应处理器产生。`Game` 中的 `printHelp()`、`goRoom()`、`quit()` 由 `private` 调整为包内可见，供处理器调用；`processCommand()` 也改为包内可见，便于测试直接调用。
 
-处理器映射使用 `LinkedHashMap`，处理器按 `go`、`quit`、`help`、`look` 注册。创建解析器时，将处理器映射的键集合传给 `Parser`，`Parser` 再据此创建 `CommandWords`。合法命令词和帮助输出此时都由处理器注册信息决定，新增命令只需增加并注册处理器，不再修改静态命令数组。该改动处理了 P-01 和 P-02。
+处理器映射使用 `LinkedHashMap`，当前按 `go`、`quit`、`help`、`look`、`take`、`drop`、`items`、`eat`、`back` 注册。创建解析器时，将处理器映射的键集合传给 `Parser`，`Parser` 再据此创建 `CommandWords`。合法命令词和帮助输出此时都由处理器注册信息决定，新增命令只需增加并注册处理器，不再修改静态命令数组。该改动处理了 P-01 和 P-02。
 
 ## 5 构建与单元测试
 
@@ -83,7 +83,7 @@ P-01、P-02 和 P-05 已在后续的重构和测试工作中处理。P-04 中的
 mvn test
 ```
 
-本次测试类及覆盖内容如下：
+当前测试类及覆盖内容如下：
 
 | 测试类 | 覆盖内容 |
 |---|---|
@@ -92,10 +92,12 @@ mvn test
 | `ParserTest` | 命令解析、未知命令、空行和多余单词 |
 | `RoomTest` | 房间描述、出口和物品操作 |
 | `GameCommandTest` | 帮助、移动、查看房间、退出、未知命令和参数错误 |
+| `GameItemCommandTest` | take、drop、take all、drop all、items、eat 和负重限制 |
+| `GameBackTest` | 多级 back 和无历史房间提示 |
 | `ItemTest` | 物品名称、描述、重量和显示文本 |
-| `PlayerTest` | 玩家位置、背包、负重上限和容量变化 |
+| `PlayerTest` | 玩家位置、背包、负重上限、容量变化和移动历史 |
 
-共 34 个测试，全部通过。此外新增 `.github/workflows/maven.yml`，在 push 和创建 PR 时运行 `mvn test`。
+共 46 个测试，全部通过。此外新增 `.github/workflows/maven.yml`，在 push 和创建 PR 时运行 `mvn test`。
 
 模板自带的 `Lint Code Base` 使用 super-linter 的默认 Java/Checkstyle 规则，其中要求左花括号与语句同行、为字段补充 Javadoc 等。本工程保持样例代码原有的花括号风格，没有按该规则重排代码；命令与逻辑验证以 Maven 的 `mvn test` 和 `Maven Tests` 工作流为准。
 
@@ -107,13 +109,20 @@ mvn test
 
 新增 `look` 命令及其处理器，用于输出当前房间的完整描述。`theater`、`lab`、`office` 中各放置一件物品，用于验证房间物品显示和 `look` 命令。
 
-## 7 后续工作
+## 7 物品命令、魔法饼干与回退
+
+实现 `take`、`drop`、`take all`、`drop all`、`items`、`eat` 和 `back` 命令及对应处理器。`take` 和 `drop` 按物品名称在房间与背包之间移动物品；`take` 在加入背包前检查负重，超限时保留物品并输出提示；`take all` 和 `drop all` 批量处理物品；`items` 输出房间和玩家的物品列表及各自总重量。
+
+`Player` 保存房间移动历史。`go` 使用 `moveTo()` 记录原房间，`back` 通过 `goBack()` 逐层取回；历史为空时输出提示。
+
+`Game` 创建房间时从非起始房间中随机选择一处，放置名为 `cookie`、描述为 magic cookie 的物品。玩家执行 `eat cookie` 后移除该物品，负重上限增加 5，从 10 变为 15。`Game` 提供包内可见的 `Random` 构造器，使测试可以控制随机选择。
+
+## 8 后续工作
 
 本轮单机功能范围如下：
 
-1. 在现有 `Player` 和房间物品模型上实现 `take`、`drop`、`drop all`、`take all`、`items`，以及 magic cookie 和 `eat cookie`。
-2. 使用栈记录房间移动历史，实现支持多级回退的 `back`。
-3. 增加传送房间、门锁与钥匙、游戏目标与胜利条件、NPC 与 `talk`、`search`、`map`、命令别名和文件存档/读档。
-4. 补充扩展后的 UML 类图和新增功能的单元测试。
+1. 增加传送房间、门锁与钥匙、游戏目标与胜利条件。
+2. 增加 NPC 与 `talk`、`search`、`map`、命令别名和文件存档/读档。
+3. 补充扩展后的 UML 类图和新增功能的单元测试。
 
 图形界面视进度追加；网络多人和数据库不纳入本轮范围。

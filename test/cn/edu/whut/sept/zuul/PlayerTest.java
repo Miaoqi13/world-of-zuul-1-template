@@ -22,14 +22,17 @@ class PlayerTest
     }
 
     @Test
-    void movesToAnotherRoom()
+    void movesToAnotherRoomAndBack()
     {
         Player player = new Player("Player", room, 10);
         Room office = new Room("in the computing admin office");
 
-        player.setCurrentRoom(office);
-
+        player.moveTo(office);
         assertEquals(office, player.getCurrentRoom());
+
+        assertTrue(player.goBack());
+        assertEquals(room, player.getCurrentRoom());
+        assertFalse(player.goBack());
     }
 
     @Test

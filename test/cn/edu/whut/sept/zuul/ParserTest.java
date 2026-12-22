@@ -39,7 +39,8 @@ class ParserTest
     {
         System.setIn(new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)));
         System.setOut(new PrintStream(new ByteArrayOutputStream()));
-        return new Parser(Arrays.asList("go", "quit", "help", "look")).getCommand();
+        return new Parser(Arrays.asList("go", "quit", "help", "look", "take", "drop", "items", "eat", "back"))
+                .getCommand();
     }
 
     @Test
