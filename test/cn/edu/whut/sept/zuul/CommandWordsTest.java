@@ -10,20 +10,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CommandWordsTest
 {
     private final CommandWords words = new CommandWords(Arrays.asList(
-            "go", "quit", "help", "look", "take", "drop", "items", "eat", "back"));
+            "go", "quit", "help", "look", "take", "drop", "items", "eat", "back",
+            "talk", "search", "map", "save", "load"));
 
     @Test
     void acceptsValidCommands()
     {
-        assertTrue(words.isCommand("go"));
-        assertTrue(words.isCommand("help"));
-        assertTrue(words.isCommand("quit"));
-        assertTrue(words.isCommand("look"));
-        assertTrue(words.isCommand("take"));
-        assertTrue(words.isCommand("drop"));
-        assertTrue(words.isCommand("items"));
-        assertTrue(words.isCommand("eat"));
-        assertTrue(words.isCommand("back"));
+        for (String command : Arrays.asList("go", "quit", "help", "look", "take", "drop",
+                "items", "eat", "back", "talk", "search", "map", "save", "load")) {
+            assertTrue(words.isCommand(command));
+        }
     }
 
     @Test

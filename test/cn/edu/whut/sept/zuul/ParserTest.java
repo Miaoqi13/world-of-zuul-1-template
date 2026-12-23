@@ -39,7 +39,8 @@ class ParserTest
     {
         System.setIn(new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)));
         System.setOut(new PrintStream(new ByteArrayOutputStream()));
-        return new Parser(Arrays.asList("go", "quit", "help", "look", "take", "drop", "items", "eat", "back"))
+        return new Parser(Arrays.asList("go", "quit", "help", "look", "take", "drop",
+                "items", "eat", "back", "talk", "search", "map", "save", "load"))
                 .getCommand();
     }
 
@@ -72,6 +73,25 @@ class ParserTest
         assertEquals("look", command.getCommandWord());
         assertNull(command.getSecondWord());
         assertFalse(command.hasSecondWord());
+    }
+
+    @Test
+    void parsesCommandsCaseInsensitively()
+    {
+        Command command = parse("GO EAST");
+
+        assertEquals("go", command.getCommandWord());
+        assertEquals("east", command.getSecondWord());
+    }
+
+    @Test
+    void resolvesCommandAliases()
+    {
+        Command items = parse("INV");
+        Command look = parse("l");
+
+        assertEquals("items", items.getCommandWord());
+        assertEquals("look", look.getCommandWord());
     }
 
     @Test
