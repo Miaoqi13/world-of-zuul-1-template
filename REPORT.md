@@ -69,11 +69,11 @@ P-01、P-02、P-04 和 P-05 已在后续的重构、模型和测试工作中处�
 
 ## 4 命令分派与注册重构
 
-`Game.processCommand()` 原来用多个 `if/else if` 判断 `help`、`go`、`quit`。重构后引入 `CommandHandler` 接口及 `HelpHandler`、`GoHandler`、`QuitHandler` 三个初始实现类；后续功能继续按同一接口添加了 `LookHandler`、`TakeHandler`、`DropHandler`、`ItemsHandler`、`EatHandler` 和 `BackHandler`。`Game` 在构造时创建处理器映射，并注册命令词与处理器的对应关系。
+`Game.processCommand()` 原来用多个 `if/else if` 判断 `help`、`go`、`quit`。重构后引入 `CommandHandler` 接口及 `HelpHandler`、`GoHandler`、`QuitHandler` 三个初始实现类；后续功能继续按同一接口添加了 `LookHandler`、`TakeHandler`、`DropHandler`、`ItemsHandler`、`EatHandler`、`BackHandler`、`TalkHandler`、`SearchHandler`、`MapHandler`、`SaveHandler` 和 `LoadHandler`。`Game` 在构造时创建处理器映射，并注册命令词与处理器的对应关系。
 
 `processCommand()` 现在先检查命令是否可识别，再根据命令词从映射中查找处理器并调用 `execute()`。帮助、移动、退出和错误提示的输出与原工程一致；后续新增命令的输出由对应处理器产生。`Game` 中的 `printHelp()`、`goRoom()`、`quit()` 由 `private` 调整为包内可见，供处理器调用；`processCommand()` 也改为包内可见，便于测试直接调用。
 
-处理器映射使用 `LinkedHashMap`，当前按 `go`、`quit`、`help`、`look`、`take`、`drop`、`items`、`eat`、`back` 注册。创建解析器时，将处理器映射的键集合传给 `Parser`，`Parser` 再据此创建 `CommandWords`。合法命令词和帮助输出此时都由处理器注册信息决定，新增命令只需增加并注册处理器，不再修改静态命令数组。该改动处理了 P-01 和 P-02。
+处理器映射使用 `LinkedHashMap`，当前按 `go`、`quit`、`help`、`look`、`take`、`drop`、`items`、`eat`、`back`、`talk`、`search`、`map`、`save`、`load` 注册。创建解析器时，将处理器映射的键集合传给 `Parser`，`Parser` 再据此创建 `CommandWords`。合法命令词和帮助输出此时都由处理器注册信息决定，新增命令只需增加并注册处理器，不再修改静态命令数组。该改动处理了 P-01 和 P-02。
 
 ## 5 构建与单元测试
 
@@ -89,15 +89,20 @@ mvn test
 |---|---|
 | `CommandTest` | 命令对象保存命令词和第二个单词 |
 | `CommandWordsTest` | 合法与非法命令判断，以及由外部命令集合初始化的命令词 |
-| `ParserTest` | 命令解析、未知命令、空行和多余单词 |
+| `ParserTest` | 大小写兼容、命令别名、命令解析、未知命令、空行和多余单词 |
 | `RoomTest` | 房间描述、出口和物品操作 |
-| `GameCommandTest` | 帮助、移动、查看房间、退出、未知命令和参数错误 |
+| `GameCommandTest` | 帮助、移动、方向缩写、查看房间、退出、未知命令和参数错误 |
 | `GameItemCommandTest` | take、drop、take all、drop all、items、eat 和负重限制 |
 | `GameBackTest` | 多级 back 和无历史房间提示 |
+| `GameQuestTest` | 门锁与钥匙、任务完成条件 |
+| `GameTeleportTest` | 传送房间与历史回退 |
+| `GameNpcMapTest` | NPC 对话和已访问房间地图 |
+| `GameSearchTest` | 隐藏物品搜索 |
+| `GameSaveTest` | 文件存档和读档 |
 | `ItemTest` | 物品名称、描述、重量和显示文本 |
-| `PlayerTest` | 玩家位置、背包、负重上限、容量变化和移动历史 |
+| `PlayerTest` | 玩家位置、背包、负重上限、容量变化、移动历史和访问记录 |
 
-共 46 个测试，全部通过。此外新增 `.github/workflows/maven.yml`，在 push 和创建 PR 时运行 `mvn test`。
+共 57 个测试，全部通过。此外新增 `.github/workflows/maven.yml`，在 push 和创建 PR 时运行 `mvn test`。
 
 模板自带的 `Lint Code Base` 使用 super-linter 的默认 Java/Checkstyle 规则，其中要求左花括号与语句同行、为字段补充 Javadoc 等。本工程保持样例代码原有的花括号风格，没有按该规则重排代码；命令与逻辑验证以 Maven 的 `mvn test` 和 `Maven Tests` 工作流为准。
 
@@ -117,12 +122,17 @@ mvn test
 
 `Game` 创建房间时从非起始房间中随机选择一处，放置名为 `cookie`、描述为 magic cookie 的物品。玩家执行 `eat cookie` 后移除该物品，负重上限增加 5，从 10 变为 15。`Game` 提供包内可见的 `Random` 构造器，使测试可以控制随机选择。
 
-## 8 后续工作
+## 8 世界扩展、地图与存档
 
-本轮单机功能范围如下：
+房间增加名称和 `Game` 的 `rooms` 映射。`theater` 北侧增加传送房间 `portal`，进入后随机传送到 `outside`、`pub`、`lab` 或 `office`；`lab` 东侧通往 `office` 的出口上锁，玩家需要在 `pub` 找到 `key` 才能解锁；`office` 中放置 `diploma`，玩家携带 `diploma` 回到 `outside` 即完成游戏。`pub` 中增加 NPC `guide`，用于提示办公室门锁和钥匙的位置。`theater` 中增加隐藏物品 `coin`，可通过 `search` 发现。
 
-1. 增加传送房间、门锁与钥匙、游戏目标与胜利条件。
-2. 增加 NPC 与 `talk`、`search`、`map`、命令别名和文件存档/读档。
-3. 补充扩展后的 UML 类图和新增功能的单元测试。
+新增 `talk`、`search`、`map`、`save` 和 `load` 命令及对应处理器。`map` 显示玩家访问过的房间和当前位置；`talk` 显示指定 NPC 的对话；`search` 将房间中的隐藏物品变为可见；`save` 和 `load` 通过 Java 序列化把玩家、房间和随机数状态写入或读取 `zuul-save.dat`。解析器支持命令词大小写兼容和 `l`、`i`、`inv`、`q`、`h`、`b`、`m` 等命令缩写；`go` 支持 `n`、`s`、`e`、`w` 方向缩写。
 
-图形界面视进度追加；网络多人和数据库不纳入本轮范围。
+## 9 后续工作
+
+本轮单机功能已经完成。后续按进度考虑：
+
+1. 增加 Swing 图形界面。
+2. 补充最终 UML 类图和报告整理。
+
+网络多人和数据库不纳入本轮范围。
