@@ -1,22 +1,28 @@
 package cn.edu.whut.sept.zuul;
 
+import java.io.Serializable;
 import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * 玩家类，保存玩家的姓名、当前位置、随身物品、负重上限和移动历史。
+ * 玩家类，保存玩家的姓名、当前位置、随身物品、负重上限、移动历史和访问过的房间。
  */
-public class Player
+public class Player implements Serializable
 {
+    private static final long serialVersionUID = 1L;
+
     private String name;
     private Room currentRoom;
     private Map<String, Item> inventory;
     private int capacity;
     private Deque<Room> roomHistory;
+    private Set<Room> visitedRooms;
 
     /**
      * 创建一个玩家。
@@ -31,6 +37,8 @@ public class Player
         this.capacity = capacity;
         inventory = new LinkedHashMap<>();
         roomHistory = new ArrayDeque<>();
+        visitedRooms = new LinkedHashSet<>();
+        visitedRooms.add(currentRoom);
     }
 
     /**
@@ -59,6 +67,7 @@ public class Player
     {
         roomHistory.addLast(currentRoom);
         currentRoom = newRoom;
+        visitedRooms.add(newRoom);
     }
 
     /**
@@ -71,7 +80,17 @@ public class Player
             return false;
         }
         currentRoom = roomHistory.removeLast();
+        visitedRooms.add(currentRoom);
         return true;
+    }
+
+    /**
+     * 获取玩家访问过的房间。
+     * @return 访问过的房间集合
+     */
+    public Collection<Room> getVisitedRooms()
+    {
+        return Collections.unmodifiableCollection(visitedRooms);
     }
 
     /**

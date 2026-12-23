@@ -29,6 +29,8 @@ class PlayerTest
 
         player.moveTo(office);
         assertEquals(office, player.getCurrentRoom());
+        assertTrue(player.getVisitedRooms().contains(room));
+        assertTrue(player.getVisitedRooms().contains(office));
 
         assertTrue(player.goBack());
         assertEquals(room, player.getCurrentRoom());

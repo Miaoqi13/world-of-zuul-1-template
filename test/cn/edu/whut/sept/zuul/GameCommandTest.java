@@ -76,6 +76,15 @@ class GameCommandTest
     }
 
     @Test
+    void goCommandAcceptsDirectionAlias() throws Exception
+    {
+        String output = execute(new Command("go", "e"));
+
+        assertFalse(finished);
+        assertTrue(output.contains("in a lecture theater"));
+    }
+
+    @Test
     void goCommandWithoutDirection() throws Exception
     {
         String output = execute(new Command("go", null));
