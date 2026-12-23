@@ -1,6 +1,14 @@
 package cn.edu.whut.sept.zuul;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Random;
@@ -20,9 +28,13 @@ import java.util.Random;
  */
 public class Game
 {
+    private static final String SAVE_FILE = "zuul-save.dat";
+
     private Parser parser;
     private Player player;
     private Map<String, CommandHandler> commandHandlers;
+    private Map<String, Room> rooms;
+    private Room startRoom;
     private Random random;
 
     /**
@@ -40,7 +52,7 @@ public class Game
     Game(Random random)
     {
         this.random = random;
-        Room startRoom = createRooms();
+        startRoom = createRooms();
         player = new Player("Player", startRoom, 10);
         createCommandHandlers();
         parser = new Parser(commandHandlers.keySet());
@@ -61,6 +73,11 @@ public class Game
         commandHandlers.put("items", new ItemsHandler());
         commandHandlers.put("eat", new EatHandler());
         commandHandlers.put("back", new BackHandler());
+        commandHandlers.put("talk", new TalkHandler());
+        commandHandlers.put("search", new SearchHandler());
+        commandHandlers.put("map", new MapHandler());
+        commandHandlers.put("save", new SaveHandler());
+        commandHandlers.put("load", new LoadHandler());
     }
 
     /**
@@ -70,13 +87,23 @@ public class Game
     private Room createRooms()
     {
         Room outside, theater, pub, lab, office;
+        TeleportRoom portal;
 
         // create the rooms
-        outside = new Room("outside the main entrance of the university");
-        theater = new Room("in a lecture theater");
-        pub = new Room("in the campus pub");
-        lab = new Room("in a computing lab");
-        office = new Room("in the computing admin office");
+        outside = new Room("outside", "outside the main entrance of the university");
+        theater = new Room("theater", "in a lecture theater");
+        pub = new Room("pub", "in the campus pub");
+        lab = new Room("lab", "in a computing lab");
+        office = new Room("office", "in the computing admin office");
+        portal = new TeleportRoom("portal", "in a room with a strange portal");
+
+        rooms = new LinkedHashMap<>();
+        rooms.put("outside", outside);
+        rooms.put("theater", theater);
+        rooms.put("pub", pub);
+        rooms.put("lab", lab);
+        rooms.put("office", office);
+        rooms.put("portal", portal);
 
         // initialise room exits
         outside.setExit("east", theater);
@@ -84,17 +111,26 @@ public class Game
         outside.setExit("west", pub);
 
         theater.setExit("west", outside);
+        theater.setExit("north", portal);
 
         pub.setExit("east", outside);
 
         lab.setExit("north", outside);
         lab.setExit("east", office);
+        lab.lockExit("east", "key");
 
         office.setExit("west", lab);
 
+        portal.setDestinations(Arrays.asList(outside, pub, lab, office));
+
         theater.addItem(new Item("chalk", "a piece of chalk", 1));
+        theater.addItem(new Item("coin", "a gold coin", 1, true));
+        pub.addItem(new Item("key", "an office key", 1));
         lab.addItem(new Item("book", "a programming book", 2));
         office.addItem(new Item("folder", "a document folder", 1));
+        office.addItem(new Item("diploma", "a graduation diploma", 1));
+
+        pub.addNpc(new Npc("guide", "The office door is locked. The key is somewhere in this pub."));
 
         Room[] cookieRooms = {theater, pub, lab, office};
         cookieRooms[random.nextInt(cookieRooms.length)]
@@ -129,6 +165,7 @@ public class Game
         System.out.println();
         System.out.println("Welcome to the World of Zuul!");
         System.out.println("World of Zuul is a new, incredibly boring adventure game.");
+        System.out.println("Find the key, enter the office, take the diploma, and return to the entrance.");
         System.out.println("Type 'help' if you need help.");
         System.out.println();
         System.out.println(player.getCurrentRoom().getLongDescription());
@@ -151,7 +188,25 @@ public class Game
             System.out.println("I don't know what you mean...");
             return false;
         }
-        return handler.execute(this, command);
+
+        boolean finished = handler.execute(this, command);
+        if (!finished) {
+            finished = checkWin();
+        }
+        return finished;
+    }
+
+    /**
+     * 判断玩家是否已经完成游戏目标.
+     * @return 完成目标时返回 true
+     */
+    private boolean checkWin()
+    {
+        if (player.getCurrentRoom() == startRoom && player.hasItem("diploma")) {
+            System.out.println("You have completed your task. You win!");
+            return true;
+        }
+        return false;
     }
 
     // implementations of user commands:
@@ -183,18 +238,57 @@ public class Game
             return;
         }
 
-        String direction = command.getSecondWord();
+        String direction = normalizeDirection(command.getSecondWord());
 
         // Try to leave current room.
-        Room nextRoom = player.getCurrentRoom().getExit(direction);
+        Room currentRoom = player.getCurrentRoom();
+        Room nextRoom = currentRoom.getExit(direction);
 
         if (nextRoom == null) {
             System.out.println("There is no door!");
+            return;
         }
-        else {
-            player.moveTo(nextRoom);
-            System.out.println(player.getCurrentRoom().getLongDescription());
+
+        if (currentRoom.isLocked(direction)) {
+            String requiredItem = currentRoom.getRequiredItem(direction);
+            if (!player.hasItem(requiredItem)) {
+                System.out.println("The door is locked.");
+                return;
+            }
+            currentRoom.unlockExit(direction);
+            System.out.println("You unlock the door with the " + requiredItem + ".");
         }
+
+        Room destination = nextRoom;
+        if (destination instanceof TeleportRoom) {
+            destination = ((TeleportRoom) destination).chooseDestination(random);
+            System.out.println("You are teleported to another room.");
+        }
+
+        player.moveTo(destination);
+        System.out.println(player.getCurrentRoom().getLongDescription());
+    }
+
+    /**
+     * 将方向缩写转换为完整方向.
+     * @param direction 用户输入的方向
+     * @return 完整方向
+     */
+    private String normalizeDirection(String direction)
+    {
+        if ("n".equals(direction)) {
+            return "north";
+        }
+        if ("s".equals(direction)) {
+            return "south";
+        }
+        if ("e".equals(direction)) {
+            return "east";
+        }
+        if ("w".equals(direction)) {
+            return "west";
+        }
+        return direction;
     }
 
     /**
@@ -224,7 +318,7 @@ public class Game
 
         Room room = player.getCurrentRoom();
         Item item = room.getItem(itemName);
-        if (item == null) {
+        if (item == null || item.isHidden()) {
             System.out.println("There is no " + itemName + " here.");
             return;
         }
@@ -243,12 +337,12 @@ public class Game
     private void takeAllItems()
     {
         Room room = player.getCurrentRoom();
-        if (room.getItems().isEmpty()) {
+        if (room.getVisibleItems().isEmpty()) {
             System.out.println("There is nothing to take.");
             return;
         }
 
-        for (Item item : new ArrayList<>(room.getItems())) {
+        for (Item item : new ArrayList<>(room.getVisibleItems())) {
             if (player.addItem(item)) {
                 room.removeItem(item.getName());
                 System.out.println("You take the " + item.getName() + ".");
@@ -310,15 +404,15 @@ public class Game
     {
         Room room = player.getCurrentRoom();
         System.out.println("Room items:");
-        if (room.getItems().isEmpty()) {
+        if (room.getVisibleItems().isEmpty()) {
             System.out.println("  none");
         }
         else {
-            for (Item item : room.getItems()) {
+            for (Item item : room.getVisibleItems()) {
                 System.out.println("  " + item);
             }
         }
-        System.out.println("Room total weight: " + room.getTotalWeight());
+        System.out.println("Room total weight: " + room.getVisibleTotalWeight());
         System.out.println("Your items:");
         if (player.getItems().isEmpty()) {
             System.out.println("  none");
@@ -368,6 +462,155 @@ public class Game
         }
         else {
             System.out.println("You cannot go back.");
+        }
+    }
+
+    /**
+     * 执行talk指令，与当前房间中的 NPC 对话.
+     * @param command 用户输入的talk命令
+     */
+    void talkTo(Command command)
+    {
+        if (!command.hasSecondWord()) {
+            System.out.println("Talk to whom?");
+            return;
+        }
+
+        String npcName = command.getSecondWord();
+        Npc npc = player.getCurrentRoom().getNpc(npcName);
+        if (npc == null) {
+            System.out.println("There is no " + npcName + " here.");
+            return;
+        }
+        System.out.println(npc.getDialogue());
+    }
+
+    /**
+     * 执行search指令，查找当前房间中的隐藏物品.
+     */
+    void searchRoom()
+    {
+        ArrayList<Item> foundItems = new ArrayList<>();
+        for (Item item : player.getCurrentRoom().getItems()) {
+            if (item.isHidden()) {
+                item.setHidden(false);
+                foundItems.add(item);
+            }
+        }
+
+        if (foundItems.isEmpty()) {
+            System.out.println("You find nothing.");
+            return;
+        }
+
+        System.out.println("You find:");
+        for (Item item : foundItems) {
+            System.out.println("  " + item);
+        }
+    }
+
+    /**
+     * 执行map指令，显示玩家已经访问过的房间.
+     */
+    void showMap()
+    {
+        System.out.println("Visited rooms:");
+        for (Room room : player.getVisitedRooms()) {
+            if (room == player.getCurrentRoom()) {
+                System.out.println("  " + room.getName() + " (current)");
+            }
+            else {
+                System.out.println("  " + room.getName());
+            }
+        }
+    }
+
+    /**
+     * 将当前游戏状态保存到默认存档文件.
+     */
+    void saveGame()
+    {
+        if (saveGame(new File(SAVE_FILE))) {
+            System.out.println("Game saved.");
+        }
+        else {
+            System.out.println("Unable to save game.");
+        }
+    }
+
+    /**
+     * 从默认存档文件读取游戏状态.
+     */
+    void loadGame()
+    {
+        if (loadGame(new File(SAVE_FILE))) {
+            System.out.println("Game loaded.");
+            System.out.println(player.getCurrentRoom().getLongDescription());
+        }
+        else {
+            System.out.println("Unable to load game.");
+        }
+    }
+
+    /**
+     * 将当前游戏状态写入指定文件。
+     * @param file 存档文件
+     * @return 保存成功时返回 true
+     */
+    boolean saveGame(File file)
+    {
+        try (ObjectOutputStream output = new ObjectOutputStream(new FileOutputStream(file))) {
+            output.writeObject(new GameState(player, rooms, random));
+            return true;
+        }
+        catch (IOException e) {
+            return false;
+        }
+    }
+
+    /**
+     * 从指定文件读取游戏状态。
+     * @param file 存档文件
+     * @return 读取成功时返回 true
+     */
+    boolean loadGame(File file)
+    {
+        try (ObjectInputStream input = new ObjectInputStream(new FileInputStream(file))) {
+            Object object = input.readObject();
+            if (!(object instanceof GameState)) {
+                return false;
+            }
+            GameState state = (GameState) object;
+            player = state.player;
+            rooms = state.rooms;
+            startRoom = rooms.get("outside");
+            random = state.random;
+            return true;
+        }
+        catch (IOException e) {
+            return false;
+        }
+        catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
+    /**
+     * 保存和读取游戏时使用的数据对象。
+     */
+    private static class GameState implements Serializable
+    {
+        private static final long serialVersionUID = 1L;
+
+        private final Player player;
+        private final Map<String, Room> rooms;
+        private final Random random;
+
+        GameState(Player player, Map<String, Room> rooms, Random random)
+        {
+            this.player = player;
+            this.rooms = rooms;
+            this.random = random;
         }
     }
 
