@@ -28,13 +28,19 @@ public class Parser
      */
     public Command getCommand()
     {
-        String inputLine;
+        System.out.print("> ");
+        return parse(reader.nextLine());
+    }
+
+    /**
+     * 将一行文本解析为命令，不读取终端输入。
+     * @param inputLine 用户输入的文本
+     * @return 解析得到的命令对象
+     */
+    public Command parse(String inputLine)
+    {
         String word1 = null;
         String word2 = null;
-
-        System.out.print("> ");
-
-        inputLine = reader.nextLine();
 
         Scanner tokenizer = new Scanner(inputLine);
         if(tokenizer.hasNext()) {

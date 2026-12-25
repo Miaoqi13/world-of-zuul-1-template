@@ -1,5 +1,7 @@
 package cn.edu.whut.sept.zuul;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -8,7 +10,6 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Random;
@@ -42,7 +43,7 @@ public class Game
      */
     public Game()
     {
-        this(new Random());
+        this(new World(new Random()), "Player");
     }
 
     /**
@@ -51,9 +52,20 @@ public class Game
      */
     Game(Random random)
     {
-        this.random = random;
-        startRoom = createRooms();
-        player = new Player("Player", startRoom, 10);
+        this(new World(random), "Player");
+    }
+
+    /**
+     * 在共享世界中创建指定玩家的游戏会话。
+     * @param world 共享世界
+     * @param playerName 玩家名称
+     */
+    public Game(World world, String playerName)
+    {
+        this.random = world.getRandom();
+        rooms = world.getRooms();
+        startRoom = world.getStartRoom();
+        player = new Player(playerName, startRoom, 10);
         createCommandHandlers();
         parser = new Parser(commandHandlers.keySet());
     }
@@ -78,65 +90,6 @@ public class Game
         commandHandlers.put("map", new MapHandler());
         commandHandlers.put("save", new SaveHandler());
         commandHandlers.put("load", new LoadHandler());
-    }
-
-    /**
-     * 创建所有房间对象并连接其出口用以构建迷宫.
-     * @return 起始房间
-     */
-    private Room createRooms()
-    {
-        Room outside, theater, pub, lab, office;
-        TeleportRoom portal;
-
-        // create the rooms
-        outside = new Room("outside", "outside the main entrance of the university");
-        theater = new Room("theater", "in a lecture theater");
-        pub = new Room("pub", "in the campus pub");
-        lab = new Room("lab", "in a computing lab");
-        office = new Room("office", "in the computing admin office");
-        portal = new TeleportRoom("portal", "in a room with a strange portal");
-
-        rooms = new LinkedHashMap<>();
-        rooms.put("outside", outside);
-        rooms.put("theater", theater);
-        rooms.put("pub", pub);
-        rooms.put("lab", lab);
-        rooms.put("office", office);
-        rooms.put("portal", portal);
-
-        // initialise room exits
-        outside.setExit("east", theater);
-        outside.setExit("south", lab);
-        outside.setExit("west", pub);
-
-        theater.setExit("west", outside);
-        theater.setExit("north", portal);
-
-        pub.setExit("east", outside);
-
-        lab.setExit("north", outside);
-        lab.setExit("east", office);
-        lab.lockExit("east", "key");
-
-        office.setExit("west", lab);
-
-        portal.setDestinations(Arrays.asList(outside, pub, lab, office));
-
-        theater.addItem(new Item("chalk", "a piece of chalk", 1));
-        theater.addItem(new Item("coin", "a gold coin", 1, true));
-        pub.addItem(new Item("key", "an office key", 1));
-        lab.addItem(new Item("book", "a programming book", 2));
-        office.addItem(new Item("folder", "a document folder", 1));
-        office.addItem(new Item("diploma", "a graduation diploma", 1));
-
-        pub.addNpc(new Npc("guide", "The office door is locked. The key is somewhere in this pub."));
-
-        Room[] cookieRooms = {theater, pub, lab, office};
-        cookieRooms[random.nextInt(cookieRooms.length)]
-                .addItem(new Item("cookie", "a magic cookie", 1));
-
-        return outside;
     }
 
     /**
@@ -194,6 +147,16 @@ public class Game
             finished = checkWin();
         }
         return finished;
+    }
+
+    /**
+     * 解析并执行一行命令，供图形界面或网络模式使用。
+     * @param line 用户输入的一行文本
+     * @return 游戏结束时返回 true
+     */
+    public boolean processLine(String line)
+    {
+        return processCommand(parser.parse(line));
     }
 
     /**
@@ -553,6 +516,60 @@ public class Game
     }
 
     /**
+     * 将当前游戏状态序列化为字节数组，供数据库保存。
+     * @return 序列化后的状态；失败时返回 null
+     */
+    public byte[] saveState()
+    {
+        try (ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                ObjectOutputStream output = new ObjectOutputStream(buffer)) {
+            output.writeObject(new GameState(player, rooms, random));
+            return buffer.toByteArray();
+        }
+        catch (IOException e) {
+            return null;
+        }
+    }
+
+    /**
+     * 从字节数组恢复游戏状态。
+     * @param stateBytes 序列化后的状态
+     * @return 恢复成功时返回 true
+     */
+    public boolean loadState(byte[] stateBytes)
+    {
+        if (stateBytes == null) {
+            return false;
+        }
+        try (ObjectInputStream input = new ObjectInputStream(new ByteArrayInputStream(stateBytes))) {
+            Object object = input.readObject();
+            if (!(object instanceof GameState)) {
+                return false;
+            }
+            applyState((GameState) object);
+            return true;
+        }
+        catch (IOException e) {
+            return false;
+        }
+        catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
+    /**
+     * 将读取到的状态应用到当前游戏。
+     * @param state 游戏状态
+     */
+    private void applyState(GameState state)
+    {
+        player = state.player;
+        rooms = state.rooms;
+        startRoom = rooms.get("outside");
+        random = state.random;
+    }
+
+    /**
      * 将当前游戏状态写入指定文件。
      * @param file 存档文件
      * @return 保存成功时返回 true
@@ -580,11 +597,7 @@ public class Game
             if (!(object instanceof GameState)) {
                 return false;
             }
-            GameState state = (GameState) object;
-            player = state.player;
-            rooms = state.rooms;
-            startRoom = rooms.get("outside");
-            random = state.random;
+            applyState((GameState) object);
             return true;
         }
         catch (IOException e) {
@@ -618,7 +631,7 @@ public class Game
      * 获取当前玩家对象。
      * @return 玩家对象
      */
-    Player getPlayer()
+    public Player getPlayer()
     {
         return player;
     }
