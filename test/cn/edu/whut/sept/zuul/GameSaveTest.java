@@ -36,6 +36,21 @@ class GameSaveTest
     }
 
     @Test
+    void savesAndLoadsStateBytes()
+    {
+        Game game = new Game();
+        game.goRoom(new Command("go", "east"));
+        game.takeItem(new Command("take", "chalk"));
+
+        byte[] state = game.saveState();
+
+        Game loaded = new Game();
+        assertTrue(loaded.loadState(state));
+        assertEquals("theater", loaded.getPlayer().getCurrentRoom().getName());
+        assertTrue(loaded.getPlayer().hasItem("chalk"));
+    }
+
+    @Test
     void loadMissingFileFails()
     {
         Game game = new Game();
