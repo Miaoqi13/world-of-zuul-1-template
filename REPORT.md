@@ -65,7 +65,7 @@ java -cp out cn.edu.whut.sept.zuul.Main
 | P-04 | 没有独立的玩家对象、房间物品和移动历史 | 领域模型 | 增加 `Player`、`Item` 及房间历史栈，支持背包、负重、物品查看和回退 |
 | P-05 | 项目没有构建配置和测试目录，现有行为只能通过手工运行验证 | 工程配置 | 增加 Maven 和 JUnit 5，补充面向各命令的单元测试 |
 
-P-01、P-02、P-04 和 P-05 已在后续的重构、模型和测试工作中处理，P-03 仍待后续改进。
+P-01、P-02、P-04 和 P-05 已在后续的重构、模型和测试工作中处理。P-03 仍未改为构造器注入输入输出流，图形界面和网络模式通过 `GameOutputCapture` 捕获游戏输出。
 
 ## 4 命令分派与注册重构
 
@@ -77,7 +77,7 @@ P-01、P-02、P-04 和 P-05 已在后续的重构、模型和测试工作中处�
 
 ## 5 构建与单元测试
 
-新增 `pom.xml`，使用 Maven 3.9 和 JUnit 5.11.4；源码目录保持为 `src`，测试代码放在 `test`。在项目根目录执行：
+新增 `pom.xml`，使用 Maven 3.9、JUnit 5.11.4 和 H2 2.2.224；源码目录保持为 `src`，测试代码放在 `test`。在项目根目录执行：
 
 ```bash
 mvn test
@@ -98,11 +98,14 @@ mvn test
 | `GameTeleportTest` | 传送房间与历史回退 |
 | `GameNpcMapTest` | NPC 对话和已访问房间地图 |
 | `GameSearchTest` | 隐藏物品搜索 |
-| `GameSaveTest` | 文件存档和读档 |
+| `GameSaveTest` | 文件存档、字节状态存档和读档 |
+| `GameOutputCaptureTest` | GUI/网络模式使用的命令输出捕获和输出恢复 |
+| `DatabaseManagerTest` | 用户注册登录、设置存取和游戏状态存取 |
+| `GameServerTest` | 多客户端登录、共享世界和在线玩家查询 |
 | `ItemTest` | 物品名称、描述、重量和显示文本 |
 | `PlayerTest` | 玩家位置、背包、负重上限、容量变化、移动历史和访问记录 |
 
-共 57 个测试，全部通过。此外新增 `.github/workflows/maven.yml`，在 push 和创建 PR 时运行 `mvn test`。
+共 66 个测试，全部通过。此外新增 `.github/workflows/maven.yml`，在 push 和创建 PR 时运行 `mvn test`。
 
 模板自带的 `Lint Code Base` 使用 super-linter 的默认 Java/Checkstyle 规则，其中要求左花括号与语句同行、为字段补充 Javadoc 等。本工程保持样例代码原有的花括号风格，没有按该规则重排代码；命令与逻辑验证以 Maven 的 `mvn test` 和 `Maven Tests` 工作流为准。
 
@@ -120,19 +123,34 @@ mvn test
 
 `Player` 保存房间移动历史。`go` 使用 `moveTo()` 记录原房间，`back` 通过 `goBack()` 逐层取回；历史为空时输出提示。
 
-`Game` 创建房间时从非起始房间中随机选择一处，放置名为 `cookie`、描述为 magic cookie 的物品。玩家执行 `eat cookie` 后移除该物品，负重上限增加 5，从 10 变为 15。`Game` 提供包内可见的 `Random` 构造器，使测试可以控制随机选择。
+`World` 创建房间时从非起始房间中随机选择一处，放置名为 `cookie`、描述为 magic cookie 的物品。玩家执行 `eat cookie` 后移除该物品，负重上限增加 5，从 10 变为 15。`Game` 提供包内可见的 `Random` 构造器，使测试可以控制随机选择。
 
 ## 8 世界扩展、地图与存档
 
-房间增加名称和 `Game` 的 `rooms` 映射。`theater` 北侧增加传送房间 `portal`，进入后随机传送到 `outside`、`pub`、`lab` 或 `office`；`lab` 东侧通往 `office` 的出口上锁，玩家需要在 `pub` 找到 `key` 才能解锁；`office` 中放置 `diploma`，玩家携带 `diploma` 回到 `outside` 即完成游戏。`pub` 中增加 NPC `guide`，用于提示办公室门锁和钥匙的位置。`theater` 中增加隐藏物品 `coin`，可通过 `search` 发现。
+将房间创建逻辑抽取到 `World`，由 `World` 保存房间映射、起始房间和随机数生成器；`Game` 从 `World` 取得房间并创建玩家。`theater` 北侧增加传送房间 `portal`，进入后随机传送到 `outside`、`pub`、`lab` 或 `office`；`lab` 东侧通往 `office` 的出口上锁，玩家需要在 `pub` 找到 `key` 才能解锁；`office` 中放置 `diploma`，玩家携带 `diploma` 回到 `outside` 即完成游戏。`pub` 中增加 NPC `guide`，用于提示办公室门锁和钥匙的位置。`theater` 中增加隐藏物品 `coin`，可通过 `search` 发现。
 
 新增 `talk`、`search`、`map`、`save` 和 `load` 命令及对应处理器。`map` 显示玩家访问过的房间和当前位置；`talk` 显示指定 NPC 的对话；`search` 将房间中的隐藏物品变为可见；`save` 和 `load` 通过 Java 序列化把玩家、房间和随机数状态写入或读取 `zuul-save.dat`。解析器支持命令词大小写兼容和 `l`、`i`、`inv`、`q`、`h`、`b`、`m` 等命令缩写；`go` 支持 `n`、`s`、`e`、`w` 方向缩写。
 
-## 9 后续工作
+## 9 图形界面、数据库与网络模式
 
-本轮单机功能已经完成。后续按进度考虑：
+`World` 保存共享房间、起始房间和随机数生成器。`Game` 增加接受 `World` 和玩家名的构造器，并增加 `processLine(String)`、`saveState()`、`loadState(byte[])` 等公共接口。`GameOutputCapture` 在同步块内临时重定向 `System.out`，执行命令后恢复原输出并返回捕获文本，供图形界面和网络服务器复用。
 
-1. 增加 Swing 图形界面。
-2. 补充最终 UML 类图和报告整理。
+数据库使用 H2。`DatabaseManager` 负责建表和连接，包含 `users`、`user_settings` 和 `game_saves` 三张表：用户密码使用随机盐和 SHA-256 哈希后保存；`user_settings` 保存主题和字体大小；`game_saves` 按用户名和 1-3 号槽位保存序列化后的游戏状态。默认数据库文件为 `zuul-data.mv.db`，本机图形界面和服务器可以共享数据库连接。
 
-网络多人和数据库不纳入本轮范围。
+图形界面使用 Swing。`LoginFrame` 提供注册和登录，登录成功后打开 `GameFrame`。`GameFrame` 提供房间输出区，以及方向、查看、物品、地图、搜索、返回、帮助、拾取、丢弃、吃饼干、对话、存读档、设置、新游戏和退出按钮，同时支持在底部输入完整命令；方向按钮会根据当前房间的出口动态启用。用户设置中的主题和字体大小会保存到数据库并应用于界面。
+
+网络模式使用 TCP Socket。`GameServer` 维护一个共享 `World`，为每个登录客户端创建独立的 `Player` 和 `Game`；多个客户端可以同时登录、查看在线玩家（`who`）并在同一世界中共享房间物品和锁状态。`Main` 支持 `--server [端口]` 启动服务器、`--client [主机] [端口]` 启动控制台客户端；网络模式支持 `register`、`login`、`who` 和游戏命令，并禁用本地 `save`/`load` 命令，避免用单机存档替换共享世界。
+
+运行方式（在 IDE 中运行 `Main` 或对应入口类）：
+
+- 无参数：控制台单机游戏
+- `--gui`：Swing 图形界面
+- `--server [端口]`：网络服务器，默认 5000
+- `--client [主机] [端口]`：网络客户端，默认 `localhost:5000`
+
+## 10 后续工作
+
+README 第 4 节列出的房间物品、`back`、`Player`、传送房间、门锁、NPC、网络多人、图形界面和数据库扩展均已实现。后续可选工作：
+
+1. 补充最终 UML 类图和报告排版。
+2. 增加音效、更多任务等非必需内容。
