@@ -68,6 +68,15 @@ public class Room implements Serializable
     }
 
     /**
+     * 获取房间所有出口方向。
+     * @return 出口方向集合
+     */
+    public Collection<String> getExitDirections()
+    {
+        return Collections.unmodifiableSet(exits.keySet());
+    }
+
+    /**
      * 锁定指定方向的出口。
      * @param direction 方向
      * @param requiredItem 解锁所需物品名称
