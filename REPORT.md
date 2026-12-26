@@ -151,11 +151,25 @@ mvn test
 
 ## 10 扩展后的整体类图
 
-![扩展后 UML 类图](extended-class-diagram.png)
+为避免扩展后类图连线过多、难以阅读，整体类图按核心层和服务层拆成两张。两张图合起来覆盖扩展后的整体结构，并列出主要属性和操作。
 
-图 2 扩展后整体 UML 类图
+### 10.1 核心领域与命令类图
 
-扩展后的类图按核心、数据库、界面和网络四个部分组织。核心部分包括 `Game`、`World`、`Room`、`TeleportRoom`、`Player`、`Parser`、`CommandHandler`、`GameOutputCapture` 等类；`GameServer` 使用共享 `World` 创建多个 `Game`；界面部分包含单机和网络两个窗口，并依赖 `DatabaseManager` 或 `NetworkClient`；数据库部分由 `DatabaseManager` 管理 `UserSettings` 和游戏状态。`CommandHandler` 的实现类较多，图中以注释概括。
+![扩展后的核心类图](extended-core-class-diagram.png)
+
+图 2 扩展后的核心类图
+
+核心类图包含 `Game`、`World`、`Room`、`TeleportRoom`、`Item`、`Npc`、`Player`、`Parser`、`Command`、`CommandWords` 和 `CommandHandler`。`Game` 组合 `Player` 和 `Parser`，使用 `World` 并通过映射保存 `CommandHandler`；`Parser` 组合 `CommandWords` 并产生 `Command`；`World` 组合 `Room`，`Room` 包含物品、NPC、出口和上锁出口，`TeleportRoom` 继承 `Room` 并保存传送目标；`Player` 关联当前房间和随身物品。`CommandHandler` 的 14 个具体实现类只负责调用 `Game` 的对应命令，图中以接口概括。
+
+### 10.2 界面、数据库与网络类图
+
+![扩展后的界面、数据库与网络类图](extended-service-class-diagram.png)
+
+图 3 扩展后的界面、数据库与网络类图
+
+服务层类图包含 `LoginFrame`、`GameFrame`、`NetworkGameFrame`、`NetworkClient`、`GameServer`、`DatabaseManager`、`UserSettings`、`GameOutputCapture` 及其内部结果类 `Result`。`LoginFrame` 创建单机和网络两个游戏窗口并访问 `DatabaseManager`；`GameFrame` 使用 `Game`、`GameOutputCapture`、`DatabaseManager` 和 `UserSettings`；`NetworkGameFrame` 通过 `NetworkClient` 与服务器通信；`GameServer` 管理共享 `World`、在线会话和数据库；`DatabaseManager` 管理用户设置和游戏状态。
+
+`Game`、`World` 等核心类的完整属性和操作已在图 2 中展开，服务层图中不重复绘制，只通过属性类型和方法参数表示依赖关系。`GameOutputCapture` 虽然位于主包，但主要服务于界面和网络模式，因此放在图 3 中展示。入口类 `Main`、`GuiMain`、`ServerMain`、`NetworkClientMain` 只负责启动和参数转发；内部类 `GameState`、`ClientSession` 从略。
 
 ## 11 后续工作
 
