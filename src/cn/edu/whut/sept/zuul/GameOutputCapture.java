@@ -35,14 +35,14 @@ public final class GameOutputCapture
 
         boolean finished;
         synchronized (LOCK) {
-            PrintStream original = System.out;
-            System.setOut(captured);
+            PrintStream previous = game.getOutput();
+            game.setOutput(captured);
             try {
                 finished = game.processLine(command);
             }
             finally {
                 captured.flush();
-                System.setOut(original);
+                game.setOutput(previous);
             }
         }
 

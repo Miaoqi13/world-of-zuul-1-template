@@ -1,5 +1,7 @@
 package cn.edu.whut.sept.zuul;
 
+import java.io.InputStream;
+import java.io.PrintStream;
 import java.util.Collection;
 import java.util.Locale;
 import java.util.Scanner;
@@ -11,6 +13,7 @@ public class Parser
 {
     private CommandWords commands;
     private Scanner reader;
+    private PrintStream output;
 
     /**
      * 创建解析器，并初始化命令词集合和输入扫描器。
@@ -18,8 +21,20 @@ public class Parser
      */
     public Parser(Collection<String> commands)
     {
+        this(commands, System.in, null);
+    }
+
+    /**
+     * 创建使用指定输入流和输出流的解析器。
+     * @param commands 合法命令词
+     * @param input 输入流
+     * @param output 输出流，为 null 时使用 System.out
+     */
+    public Parser(Collection<String> commands, InputStream input, PrintStream output)
+    {
         this.commands = new CommandWords(commands);
-        reader = new Scanner(System.in);
+        reader = new Scanner(input == null ? System.in : input);
+        this.output = output;
     }
 
     /**
@@ -28,7 +43,7 @@ public class Parser
      */
     public Command getCommand()
     {
-        System.out.print("> ");
+        (output == null ? System.out : output).print("> ");
         return parse(reader.nextLine());
     }
 
@@ -98,6 +113,15 @@ public class Parser
      */
     public void showCommands()
     {
-        commands.showAll();
+        commands.showAll(output);
+    }
+
+    /**
+     * 设置解析器使用的输出流。
+     * @param output 输出流，为 null 时使用 System.out
+     */
+    public void setOutput(PrintStream output)
+    {
+        this.output = output;
     }
 }

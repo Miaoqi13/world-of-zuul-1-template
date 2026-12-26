@@ -1,5 +1,6 @@
 package cn.edu.whut.sept.zuul;
 
+import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -39,9 +40,19 @@ public class CommandWords
      */
     public void showAll()
     {
+        showAll(null);
+    }
+
+    /**
+     * 将全部合法命令打印到指定输出流。
+     * @param output 输出流，为 null 时使用 System.out
+     */
+    public void showAll(PrintStream output)
+    {
+        PrintStream target = output == null ? System.out : output;
         for(String command : validCommands) {
-            System.out.print(command + "  ");
+            target.print(command + "  ");
         }
-        System.out.println();
+        target.println();
     }
 }

@@ -6,8 +6,10 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.io.PrintStream;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -37,13 +39,14 @@ public class Game
     private Map<String, Room> rooms;
     private Room startRoom;
     private Random random;
+    private PrintStream output;
 
     /**
      * 创建游戏并初始化内部数据和解析器.
      */
     public Game()
     {
-        this(new World(new Random()), "Player");
+        this(new World(new Random()), "Player", System.in, null);
     }
 
     /**
@@ -52,7 +55,7 @@ public class Game
      */
     Game(Random random)
     {
-        this(new World(random), "Player");
+        this(new World(random), "Player", System.in, null);
     }
 
     /**
@@ -62,12 +65,35 @@ public class Game
      */
     public Game(World world, String playerName)
     {
+        this(world, playerName, System.in, null);
+    }
+
+    /**
+     * 创建使用指定输入流和输出流的游戏。
+     * @param input 输入流
+     * @param output 输出流，为 null 时使用 System.out
+     */
+    public Game(InputStream input, PrintStream output)
+    {
+        this(new World(new Random()), "Player", input, output);
+    }
+
+    /**
+     * 创建使用指定世界、玩家、输入流和输出流的游戏会话。
+     * @param world 共享世界
+     * @param playerName 玩家名称
+     * @param input 输入流
+     * @param output 输出流，为 null 时使用 System.out
+     */
+    public Game(World world, String playerName, InputStream input, PrintStream output)
+    {
         this.random = world.getRandom();
         rooms = world.getRooms();
         startRoom = world.getStartRoom();
         player = new Player(playerName, startRoom, 10);
+        this.output = output;
         createCommandHandlers();
-        parser = new Parser(commandHandlers.keySet());
+        parser = new Parser(commandHandlers.keySet(), input, output);
     }
 
     /**
@@ -107,7 +133,7 @@ public class Game
             Command command = parser.getCommand();
             finished = processCommand(command);
         }
-        System.out.println("Thank you for playing.  Good bye.");
+        println("Thank you for playing.  Good bye.");
     }
 
     /**
@@ -115,13 +141,13 @@ public class Game
      */
     private void printWelcome()
     {
-        System.out.println();
-        System.out.println("Welcome to the World of Zuul!");
-        System.out.println("World of Zuul is a new, incredibly boring adventure game.");
-        System.out.println("Find the key, enter the office, take the diploma, and return to the entrance.");
-        System.out.println("Type 'help' if you need help.");
-        System.out.println();
-        System.out.println(player.getCurrentRoom().getLongDescription());
+        println();
+        println("Welcome to the World of Zuul!");
+        println("World of Zuul is a new, incredibly boring adventure game.");
+        println("Find the key, enter the office, take the diploma, and return to the entrance.");
+        println("Type 'help' if you need help.");
+        println();
+        println(player.getCurrentRoom().getLongDescription());
     }
 
     /**
@@ -132,13 +158,13 @@ public class Game
     boolean processCommand(Command command)
     {
         if(command.isUnknown()) {
-            System.out.println("I don't know what you mean...");
+            println("I don't know what you mean...");
             return false;
         }
 
         CommandHandler handler = commandHandlers.get(command.getCommandWord());
         if (handler == null) {
-            System.out.println("I don't know what you mean...");
+            println("I don't know what you mean...");
             return false;
         }
 
@@ -166,7 +192,7 @@ public class Game
     private boolean checkWin()
     {
         if (player.getCurrentRoom() == startRoom && player.hasItem("diploma")) {
-            System.out.println("You have completed your task. You win!");
+            println("You have completed your task. You win!");
             return true;
         }
         return false;
@@ -180,10 +206,10 @@ public class Game
      */
     void printHelp()
     {
-        System.out.println("You are lost. You are alone. You wander");
-        System.out.println("around at the university.");
-        System.out.println();
-        System.out.println("Your command words are:");
+        println("You are lost. You are alone. You wander");
+        println("around at the university.");
+        println();
+        println("Your command words are:");
         parser.showCommands();
     }
 
@@ -197,7 +223,7 @@ public class Game
     {
         if(!command.hasSecondWord()) {
             // if there is no second word, we don't know where to go...
-            System.out.println("Go where?");
+            println("Go where?");
             return;
         }
 
@@ -208,28 +234,28 @@ public class Game
         Room nextRoom = currentRoom.getExit(direction);
 
         if (nextRoom == null) {
-            System.out.println("There is no door!");
+            println("There is no door!");
             return;
         }
 
         if (currentRoom.isLocked(direction)) {
             String requiredItem = currentRoom.getRequiredItem(direction);
             if (!player.hasItem(requiredItem)) {
-                System.out.println("The door is locked.");
+                println("The door is locked.");
                 return;
             }
             currentRoom.unlockExit(direction);
-            System.out.println("You unlock the door with the " + requiredItem + ".");
+            println("You unlock the door with the " + requiredItem + ".");
         }
 
         Room destination = nextRoom;
         if (destination instanceof TeleportRoom) {
             destination = ((TeleportRoom) destination).chooseDestination(random);
-            System.out.println("You are teleported to another room.");
+            println("You are teleported to another room.");
         }
 
         player.moveTo(destination);
-        System.out.println(player.getCurrentRoom().getLongDescription());
+        println(player.getCurrentRoom().getLongDescription());
     }
 
     /**
@@ -259,7 +285,7 @@ public class Game
      */
     void look()
     {
-        System.out.println(player.getCurrentRoom().getLongDescription());
+        println(player.getCurrentRoom().getLongDescription());
     }
 
     /**
@@ -269,7 +295,7 @@ public class Game
     void takeItem(Command command)
     {
         if (!command.hasSecondWord()) {
-            System.out.println("Take what?");
+            println("Take what?");
             return;
         }
 
@@ -282,16 +308,16 @@ public class Game
         Room room = player.getCurrentRoom();
         Item item = room.getItem(itemName);
         if (item == null || item.isHidden()) {
-            System.out.println("There is no " + itemName + " here.");
+            println("There is no " + itemName + " here.");
             return;
         }
         if (!player.addItem(item)) {
-            System.out.println("You cannot carry that much.");
+            println("You cannot carry that much.");
             return;
         }
 
         room.removeItem(itemName);
-        System.out.println("You take the " + itemName + ".");
+        println("You take the " + itemName + ".");
     }
 
     /**
@@ -301,17 +327,17 @@ public class Game
     {
         Room room = player.getCurrentRoom();
         if (room.getVisibleItems().isEmpty()) {
-            System.out.println("There is nothing to take.");
+            println("There is nothing to take.");
             return;
         }
 
         for (Item item : new ArrayList<>(room.getVisibleItems())) {
             if (player.addItem(item)) {
                 room.removeItem(item.getName());
-                System.out.println("You take the " + item.getName() + ".");
+                println("You take the " + item.getName() + ".");
             }
             else {
-                System.out.println("You cannot carry the " + item.getName() + ".");
+                println("You cannot carry the " + item.getName() + ".");
             }
         }
     }
@@ -323,7 +349,7 @@ public class Game
     void dropItem(Command command)
     {
         if (!command.hasSecondWord()) {
-            System.out.println("Drop what?");
+            println("Drop what?");
             return;
         }
 
@@ -335,12 +361,12 @@ public class Game
 
         Item item = player.removeItem(itemName);
         if (item == null) {
-            System.out.println("You don't have " + itemName + ".");
+            println("You don't have " + itemName + ".");
             return;
         }
 
         player.getCurrentRoom().addItem(item);
-        System.out.println("You drop the " + itemName + ".");
+        println("You drop the " + itemName + ".");
     }
 
     /**
@@ -349,7 +375,7 @@ public class Game
     private void dropAllItems()
     {
         if (player.getItems().isEmpty()) {
-            System.out.println("You have nothing to drop.");
+            println("You have nothing to drop.");
             return;
         }
 
@@ -357,7 +383,7 @@ public class Game
             player.removeItem(item.getName());
             player.getCurrentRoom().addItem(item);
         }
-        System.out.println("You drop all your items.");
+        println("You drop all your items.");
     }
 
     /**
@@ -366,26 +392,26 @@ public class Game
     void showItems()
     {
         Room room = player.getCurrentRoom();
-        System.out.println("Room items:");
+        println("Room items:");
         if (room.getVisibleItems().isEmpty()) {
-            System.out.println("  none");
+            println("  none");
         }
         else {
             for (Item item : room.getVisibleItems()) {
-                System.out.println("  " + item);
+                println("  " + item);
             }
         }
-        System.out.println("Room total weight: " + room.getVisibleTotalWeight());
-        System.out.println("Your items:");
+        println("Room total weight: " + room.getVisibleTotalWeight());
+        println("Your items:");
         if (player.getItems().isEmpty()) {
-            System.out.println("  none");
+            println("  none");
         }
         else {
             for (Item item : player.getItems()) {
-                System.out.println("  " + item);
+                println("  " + item);
             }
         }
-        System.out.println("Your total weight: " + player.getTotalWeight() + "/" + player.getCapacity());
+        println("Your total weight: " + player.getTotalWeight() + "/" + player.getCapacity());
     }
 
     /**
@@ -395,23 +421,23 @@ public class Game
     void eatItem(Command command)
     {
         if (!command.hasSecondWord()) {
-            System.out.println("Eat what?");
+            println("Eat what?");
             return;
         }
 
         String itemName = command.getSecondWord();
         if (!"cookie".equals(itemName)) {
-            System.out.println("You cannot eat that.");
+            println("You cannot eat that.");
             return;
         }
         if (!player.hasItem(itemName)) {
-            System.out.println("You don't have a cookie.");
+            println("You don't have a cookie.");
             return;
         }
 
         player.removeItem(itemName);
         player.increaseCapacity(5);
-        System.out.println("You eat the magic cookie. Your carrying capacity is now "
+        println("You eat the magic cookie. Your carrying capacity is now "
                 + player.getCapacity() + ".");
     }
 
@@ -421,10 +447,10 @@ public class Game
     void goBack()
     {
         if (player.goBack()) {
-            System.out.println(player.getCurrentRoom().getLongDescription());
+            println(player.getCurrentRoom().getLongDescription());
         }
         else {
-            System.out.println("You cannot go back.");
+            println("You cannot go back.");
         }
     }
 
@@ -435,17 +461,17 @@ public class Game
     void talkTo(Command command)
     {
         if (!command.hasSecondWord()) {
-            System.out.println("Talk to whom?");
+            println("Talk to whom?");
             return;
         }
 
         String npcName = command.getSecondWord();
         Npc npc = player.getCurrentRoom().getNpc(npcName);
         if (npc == null) {
-            System.out.println("There is no " + npcName + " here.");
+            println("There is no " + npcName + " here.");
             return;
         }
-        System.out.println(npc.getDialogue());
+        println(npc.getDialogue());
     }
 
     /**
@@ -462,13 +488,13 @@ public class Game
         }
 
         if (foundItems.isEmpty()) {
-            System.out.println("You find nothing.");
+            println("You find nothing.");
             return;
         }
 
-        System.out.println("You find:");
+        println("You find:");
         for (Item item : foundItems) {
-            System.out.println("  " + item);
+            println("  " + item);
         }
     }
 
@@ -477,13 +503,13 @@ public class Game
      */
     void showMap()
     {
-        System.out.println("Visited rooms:");
+        println("Visited rooms:");
         for (Room room : player.getVisitedRooms()) {
             if (room == player.getCurrentRoom()) {
-                System.out.println("  " + room.getName() + " (current)");
+                println("  " + room.getName() + " (current)");
             }
             else {
-                System.out.println("  " + room.getName());
+                println("  " + room.getName());
             }
         }
     }
@@ -494,10 +520,10 @@ public class Game
     void saveGame()
     {
         if (saveGame(new File(SAVE_FILE))) {
-            System.out.println("Game saved.");
+            println("Game saved.");
         }
         else {
-            System.out.println("Unable to save game.");
+            println("Unable to save game.");
         }
     }
 
@@ -507,11 +533,11 @@ public class Game
     void loadGame()
     {
         if (loadGame(new File(SAVE_FILE))) {
-            System.out.println("Game loaded.");
-            System.out.println(player.getCurrentRoom().getLongDescription());
+            println("Game loaded.");
+            println(player.getCurrentRoom().getLongDescription());
         }
         else {
-            System.out.println("Unable to load game.");
+            println("Unable to load game.");
         }
     }
 
@@ -628,6 +654,44 @@ public class Game
     }
 
     /**
+     * 获取当前游戏使用的输出流。
+     * @return 输出流，为 null 时表示使用 System.out
+     */
+    PrintStream getOutput()
+    {
+        return output;
+    }
+
+    /**
+     * 设置当前游戏使用的输出流。
+     * @param output 输出流，为 null 时使用 System.out
+     */
+    void setOutput(PrintStream output)
+    {
+        this.output = output;
+        if (parser != null) {
+            parser.setOutput(output);
+        }
+    }
+
+    /**
+     * 输出一行文本到当前输出流。
+     * @param message 输出文本
+     */
+    private void println(String message)
+    {
+        (output == null ? System.out : output).println(message);
+    }
+
+    /**
+     * 输出一个空行到当前输出流。
+     */
+    private void println()
+    {
+        (output == null ? System.out : output).println();
+    }
+
+    /**
      * 获取当前玩家对象。
      * @return 玩家对象
      */
@@ -645,7 +709,7 @@ public class Game
     boolean quit(Command command)
     {
         if(command.hasSecondWord()) {
-            System.out.println("Quit what?");
+            println("Quit what?");
             return false;
         }
         else {
