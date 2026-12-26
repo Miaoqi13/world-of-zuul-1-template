@@ -106,7 +106,7 @@ mvn test
 | `ItemTest` | 物品名称、描述、重量和显示文本 |
 | `PlayerTest` | 玩家位置、背包、负重上限、容量变化、移动历史和访问记录 |
 
-共 71 个测试，全部通过。GitHub Actions 的测试工作流在 Ubuntu 上安装 Xvfb，并通过 `xvfb-run -a mvn -B test` 运行 Swing 界面测试。主包和新增的 `db`、`net`、`ui` 子包均提供 `package-info.java` 包级 Javadoc。
+测试全部通过。GitHub Actions 的测试工作流在 Ubuntu 上安装 Xvfb，并通过 `xvfb-run -a mvn -B test` 运行 Swing 界面测试。主包和新增的 `db`、`net`、`ui` 子包均提供 `package-info.java` 包级 Javadoc。
 
 模板自带的 `Lint Code Base` 使用 super-linter 的默认 Java/Checkstyle 规则，其中要求左花括号与语句同行、为字段补充 Javadoc 等。本工程保持样例代码原有的花括号风格，因此在 linter 工作流中关闭会强制 Google Java Style 的 `VALIDATE_JAVA`、`VALIDATE_GOOGLE_JAVA_FORMAT` 和默认重复阈值为 0 的 `VALIDATE_JSCPD`，保留其他语言检查。Java 代码规范由 Javadoc、Maven 测试和代码审查保证。
 
@@ -171,9 +171,4 @@ mvn test
 
 `Game`、`World` 等核心类的完整属性和操作已在图 2 中展开，服务层图中不重复绘制，只通过属性类型和方法参数表示依赖关系。`GameOutputCapture` 虽然位于主包，但主要服务于界面和网络模式，因此放在图 3 中展示。入口类 `Main`、`GuiMain`、`ServerMain`、`NetworkClientMain` 只负责启动和参数转发；内部类 `GameState`、`ClientSession` 从略。
 
-## 11 后续工作
 
-README 第 4 节列出的房间物品、`back`、`Player`、传送房间、门锁、NPC、网络多人、图形界面和数据库扩展均已实现。后续可选工作：
-
-1. 增加音效、更多任务等非必需内容。
-2. 根据课程要求继续润色报告和界面。
