@@ -2,6 +2,8 @@ package cn.edu.whut.sept.zuul;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -31,5 +33,19 @@ class GameOutputCaptureTest
         GameOutputCapture.Result result = GameOutputCapture.execute(game, "quit");
 
         assertTrue(result.isFinished());
+    }
+
+    @Test
+    void gameCanWriteToInjectedOutput() throws Exception
+    {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        Game game = new Game(new ByteArrayInputStream(new byte[0]),
+                new PrintStream(output, true, "UTF-8"));
+
+        game.processLine("help");
+
+        String text = output.toString("UTF-8");
+        assertTrue(text.contains("Your command words are:"));
+        assertTrue(text.contains("go"));
     }
 }

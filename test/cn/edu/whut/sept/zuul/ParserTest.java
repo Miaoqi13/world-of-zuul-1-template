@@ -85,6 +85,21 @@ class ParserTest
     }
 
     @Test
+    void usesInjectedInputAndOutputStreams() throws Exception
+    {
+        ByteArrayInputStream input = new ByteArrayInputStream(
+                "look\n".getBytes(StandardCharsets.UTF_8));
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        Parser parser = new Parser(Arrays.asList("look"), input,
+                new PrintStream(output, true, "UTF-8"));
+
+        Command command = parser.getCommand();
+
+        assertEquals("look", command.getCommandWord());
+        assertTrue(output.toString("UTF-8").contains("> "));
+    }
+
+    @Test
     void resolvesCommandAliases()
     {
         Command items = parse("INV");
