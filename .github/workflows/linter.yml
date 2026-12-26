@@ -52,4 +52,9 @@ jobs:
         env:
           VALIDATE_ALL_CODEBASE: false
           DEFAULT_BRANCH: master
+          # 本工程沿用样例代码的左花括号换行风格，并启用 Javadoc 与 Maven 测试。
+          # 关闭强制 Google Java Style 的 Java 检查和默认阈值为 0 的 JSCPD 检查。
+          VALIDATE_JAVA: false
+          VALIDATE_GOOGLE_JAVA_FORMAT: false
+          VALIDATE_JSCPD: false
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

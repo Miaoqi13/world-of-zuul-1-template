@@ -76,9 +76,11 @@ public class LoginFrame extends JFrame
 
         JButton loginButton = new JButton("登录");
         JButton registerButton = new JButton("注册");
+        JButton networkButton = new JButton("网络模式");
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 8));
         buttonPanel.add(loginButton);
         buttonPanel.add(registerButton);
+        buttonPanel.add(networkButton);
 
         JPanel southPanel = new JPanel(new BorderLayout(4, 4));
         southPanel.add(buttonPanel, BorderLayout.CENTER);
@@ -105,6 +107,17 @@ public class LoginFrame extends JFrame
             public void actionPerformed(ActionEvent e)
             {
                 attemptRegister();
+            }
+        });
+        networkButton.addActionListener(new ActionListener()
+        {
+            @Override
+            public void actionPerformed(ActionEvent e)
+            {
+                database.close();
+                dispose();
+                NetworkGameFrame frame = new NetworkGameFrame();
+                frame.setVisible(true);
             }
         });
 

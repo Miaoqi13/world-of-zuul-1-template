@@ -65,7 +65,7 @@ java -cp out cn.edu.whut.sept.zuul.Main
 | P-04 | 没有独立的玩家对象、房间物品和移动历史 | 领域模型 | 增加 `Player`、`Item` 及房间历史栈，支持背包、负重、物品查看和回退 |
 | P-05 | 项目没有构建配置和测试目录，现有行为只能通过手工运行验证 | 工程配置 | 增加 Maven 和 JUnit 5，补充面向各命令的单元测试 |
 
-P-01、P-02、P-04 和 P-05 已在后续的重构、模型和测试工作中处理。P-03 仍未改为构造器注入输入输出流，图形界面和网络模式通过 `GameOutputCapture` 捕获游戏输出。
+P-01 至 P-05 均已处理。`Game` 与 `Parser` 支持通过构造器注入输入输出流，`CommandWords` 支持写入指定输出流；图形界面和网络模式通过 `GameOutputCapture` 切换 `Game` 的注入输出流完成捕获。
 
 ## 4 命令分派与注册重构
 
@@ -89,7 +89,7 @@ mvn test
 |---|---|
 | `CommandTest` | 命令对象保存命令词和第二个单词 |
 | `CommandWordsTest` | 合法与非法命令判断，以及由外部命令集合初始化的命令词 |
-| `ParserTest` | 大小写兼容、命令别名、命令解析、未知命令、空行和多余单词 |
+| `ParserTest` | 大小写兼容、命令别名、命令解析、未知命令、空行、多余单词和注入输入输出 |
 | `RoomTest` | 房间描述、出口和物品操作 |
 | `GameCommandTest` | 帮助、移动、方向缩写、查看房间、退出、未知命令和参数错误 |
 | `GameItemCommandTest` | take、drop、take all、drop all、items、eat 和负重限制 |
@@ -99,15 +99,16 @@ mvn test
 | `GameNpcMapTest` | NPC 对话和已访问房间地图 |
 | `GameSearchTest` | 隐藏物品搜索 |
 | `GameSaveTest` | 文件存档、字节状态存档和读档 |
-| `GameOutputCaptureTest` | GUI/网络模式使用的命令输出捕获和输出恢复 |
+| `GameOutputCaptureTest` | GUI/网络模式使用的输出捕获、输出恢复和注入输出流 |
 | `DatabaseManagerTest` | 用户注册登录、设置存取和游戏状态存取 |
 | `GameServerTest` | 多客户端登录、共享世界和在线玩家查询 |
+| `SwingUiTest` | Swing 登录、单机主窗口和网络窗口的组件操作 |
 | `ItemTest` | 物品名称、描述、重量和显示文本 |
 | `PlayerTest` | 玩家位置、背包、负重上限、容量变化、移动历史和访问记录 |
 
-共 66 个测试，全部通过。此外新增 `.github/workflows/maven.yml`，在 push 和创建 PR 时运行 `mvn test`。
+共 71 个测试，全部通过。GitHub Actions 的测试工作流在 Ubuntu 上安装 Xvfb，并通过 `xvfb-run -a mvn -B test` 运行 Swing 界面测试。主包和新增的 `db`、`net`、`ui` 子包均提供 `package-info.java` 包级 Javadoc。
 
-模板自带的 `Lint Code Base` 使用 super-linter 的默认 Java/Checkstyle 规则，其中要求左花括号与语句同行、为字段补充 Javadoc 等。本工程保持样例代码原有的花括号风格，没有按该规则重排代码；命令与逻辑验证以 Maven 的 `mvn test` 和 `Maven Tests` 工作流为准。
+模板自带的 `Lint Code Base` 使用 super-linter 的默认 Java/Checkstyle 规则，其中要求左花括号与语句同行、为字段补充 Javadoc 等。本工程保持样例代码原有的花括号风格，因此在 linter 工作流中关闭会强制 Google Java Style 的 `VALIDATE_JAVA`、`VALIDATE_GOOGLE_JAVA_FORMAT` 和默认重复阈值为 0 的 `VALIDATE_JSCPD`，保留其他语言检查。Java 代码规范由 Javadoc、Maven 测试和代码审查保证。
 
 ## 6 物品、房间和玩家模型
 
@@ -133,24 +134,32 @@ mvn test
 
 ## 9 图形界面、数据库与网络模式
 
-`World` 保存共享房间、起始房间和随机数生成器。`Game` 增加接受 `World` 和玩家名的构造器，并增加 `processLine(String)`、`saveState()`、`loadState(byte[])` 等公共接口。`GameOutputCapture` 在同步块内临时重定向 `System.out`，执行命令后恢复原输出并返回捕获文本，供图形界面和网络服务器复用。
+`World` 保存共享房间、起始房间和随机数生成器。`Game` 增加接受 `World` 和玩家名的构造器，支持注入输入输出流，并增加 `processLine(String)`、`saveState()`、`loadState(byte[])` 等公共接口。`Parser` 同样支持注入输入输出流，`CommandWords` 可向指定输出流写出命令列表。`GameOutputCapture` 在同步块内切换 `Game` 的输出流，执行命令后恢复原输出并返回捕获文本，供图形界面和网络服务器复用。
 
 数据库使用 H2。`DatabaseManager` 负责建表和连接，包含 `users`、`user_settings` 和 `game_saves` 三张表：用户密码使用随机盐和 SHA-256 哈希后保存；`user_settings` 保存主题和字体大小；`game_saves` 按用户名和 1-3 号槽位保存序列化后的游戏状态。默认数据库文件为 `zuul-data.mv.db`，本机图形界面和服务器可以共享数据库连接。
 
-图形界面使用 Swing。`LoginFrame` 提供注册和登录，登录成功后打开 `GameFrame`。`GameFrame` 提供房间输出区，以及方向、查看、物品、地图、搜索、返回、帮助、拾取、丢弃、吃饼干、对话、存读档、设置、新游戏和退出按钮，同时支持在底部输入完整命令；方向按钮会根据当前房间的出口动态启用。用户设置中的主题和字体大小会保存到数据库并应用于界面。
+图形界面使用 Swing。`LoginFrame` 提供注册和登录，登录成功后打开 `GameFrame`，也可以通过“网络模式”按钮打开 `NetworkGameFrame`。`GameFrame` 提供房间输出区，以及方向、查看、物品、地图、搜索、返回、帮助、拾取、丢弃、吃饼干、对话、存读档、设置、新游戏和退出按钮，同时支持在底部输入完整命令；方向按钮会根据当前房间的出口动态启用。`NetworkGameFrame` 提供服务器地址、端口和账号输入区，以及网络游戏命令按钮和命令输入区。用户设置中的主题和字体大小会保存到数据库并应用于 `GameFrame`。
 
-网络模式使用 TCP Socket。`GameServer` 维护一个共享 `World`，为每个登录客户端创建独立的 `Player` 和 `Game`；多个客户端可以同时登录、查看在线玩家（`who`）并在同一世界中共享房间物品和锁状态。`Main` 支持 `--server [端口]` 启动服务器、`--client [主机] [端口]` 启动控制台客户端；网络模式支持 `register`、`login`、`who` 和游戏命令，并禁用本地 `save`/`load` 命令，避免用单机存档替换共享世界。
+网络模式使用 TCP Socket。`GameServer` 维护一个共享 `World`，为每个登录客户端创建独立的 `Player` 和 `Game`；多个客户端可以同时登录、查看在线玩家（`who`）并在同一世界中共享房间物品和锁状态。`Main` 支持 `--server [端口]` 启动服务器、`--client [主机] [端口]` 启动控制台客户端；网络模式也通过 `NetworkGameFrame` 提供图形界面，支持 `register`、`login`、`who` 和游戏命令，并禁用本地 `save`/`load` 命令，避免用单机存档替换共享世界。
 
 运行方式（在 IDE 中运行 `Main` 或对应入口类）：
 
 - 无参数：控制台单机游戏
-- `--gui`：Swing 图形界面
+- `--gui`：Swing 图形界面；在登录窗口点击“网络模式”可进入网络图形界面
 - `--server [端口]`：网络服务器，默认 5000
 - `--client [主机] [端口]`：网络客户端，默认 `localhost:5000`
 
-## 10 后续工作
+## 10 扩展后的整体类图
+
+![扩展后 UML 类图](extended-class-diagram.png)
+
+图 2 扩展后整体 UML 类图
+
+扩展后的类图按核心、数据库、界面和网络四个部分组织。核心部分包括 `Game`、`World`、`Room`、`TeleportRoom`、`Player`、`Parser`、`CommandHandler`、`GameOutputCapture` 等类；`GameServer` 使用共享 `World` 创建多个 `Game`；界面部分包含单机和网络两个窗口，并依赖 `DatabaseManager` 或 `NetworkClient`；数据库部分由 `DatabaseManager` 管理 `UserSettings` 和游戏状态。`CommandHandler` 的实现类较多，图中以注释概括。
+
+## 11 后续工作
 
 README 第 4 节列出的房间物品、`back`、`Player`、传送房间、门锁、NPC、网络多人、图形界面和数据库扩展均已实现。后续可选工作：
 
-1. 补充最终 UML 类图和报告排版。
-2. 增加音效、更多任务等非必需内容。
+1. 增加音效、更多任务等非必需内容。
+2. 根据课程要求继续润色报告和界面。
