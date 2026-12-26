@@ -106,7 +106,7 @@ mvn test
 | `ItemTest` | 物品名称、描述、重量和显示文本 |
 | `PlayerTest` | 玩家位置、背包、负重上限、容量变化、移动历史和访问记录 |
 
-共 71 个测试，全部通过。GitHub Actions 的测试工作流在 Ubuntu 上安装 Xvfb，并通过 `xvfb-run -a mvn -B test` 运行 Swing 界面测试。主包和新增的 `db`、`net`、`ui` 子包均提供 `package-info.java` 包级 Javadoc。
+测试全部通过。GitHub Actions 的测试工作流在 Ubuntu 上安装 Xvfb，并通过 `xvfb-run -a mvn -B test` 运行 Swing 界面测试。主包和新增的 `db`、`net`、`ui` 子包均提供 `package-info.java` 包级 Javadoc。
 
 模板自带的 `Lint Code Base` 使用 super-linter 的默认 Java/Checkstyle 规则，其中要求左花括号与语句同行、为字段补充 Javadoc 等。本工程保持样例代码原有的花括号风格，因此在 linter 工作流中关闭会强制 Google Java Style 的 `VALIDATE_JAVA`、`VALIDATE_GOOGLE_JAVA_FORMAT` 和默认重复阈值为 0 的 `VALIDATE_JSCPD`，保留其他语言检查。Java 代码规范由 Javadoc、Maven 测试和代码审查保证。
 
@@ -151,15 +151,24 @@ mvn test
 
 ## 10 扩展后的整体类图
 
-![扩展后 UML 类图](extended-class-diagram.png)
+为避免扩展后类图连线过多、难以阅读，整体类图按核心层和服务层拆成两张。两张图合起来覆盖扩展后的整体结构，并列出主要属性和操作。
 
-图 2 扩展后整体 UML 类图
+### 10.1 核心领域与命令类图
 
-扩展后的类图按核心、数据库、界面和网络四个部分组织。核心部分包括 `Game`、`World`、`Room`、`TeleportRoom`、`Player`、`Parser`、`CommandHandler`、`GameOutputCapture` 等类；`GameServer` 使用共享 `World` 创建多个 `Game`；界面部分包含单机和网络两个窗口，并依赖 `DatabaseManager` 或 `NetworkClient`；数据库部分由 `DatabaseManager` 管理 `UserSettings` 和游戏状态。`CommandHandler` 的实现类较多，图中以注释概括。
+![扩展后的核心类图](extended-core-class-diagram.png)
 
-## 11 后续工作
+图 2 扩展后的核心类图
 
-README 第 4 节列出的房间物品、`back`、`Player`、传送房间、门锁、NPC、网络多人、图形界面和数据库扩展均已实现。后续可选工作：
+核心类图包含 `Game`、`World`、`Room`、`TeleportRoom`、`Item`、`Npc`、`Player`、`Parser`、`Command`、`CommandWords` 和 `CommandHandler`。`Game` 组合 `Player` 和 `Parser`，使用 `World` 并通过映射保存 `CommandHandler`；`Parser` 组合 `CommandWords` 并产生 `Command`；`World` 组合 `Room`，`Room` 包含物品、NPC、出口和上锁出口，`TeleportRoom` 继承 `Room` 并保存传送目标；`Player` 关联当前房间和随身物品。`CommandHandler` 的 14 个具体实现类只负责调用 `Game` 的对应命令，图中以接口概括。
 
-1. 增加音效、更多任务等非必需内容。
-2. 根据课程要求继续润色报告和界面。
+### 10.2 界面、数据库与网络类图
+
+![扩展后的界面、数据库与网络类图](extended-service-class-diagram.png)
+
+图 3 扩展后的界面、数据库与网络类图
+
+服务层类图包含 `LoginFrame`、`GameFrame`、`NetworkGameFrame`、`NetworkClient`、`GameServer`、`DatabaseManager`、`UserSettings`、`GameOutputCapture` 及其内部结果类 `Result`。`LoginFrame` 创建单机和网络两个游戏窗口并访问 `DatabaseManager`；`GameFrame` 使用 `Game`、`GameOutputCapture`、`DatabaseManager` 和 `UserSettings`；`NetworkGameFrame` 通过 `NetworkClient` 与服务器通信；`GameServer` 管理共享 `World`、在线会话和数据库；`DatabaseManager` 管理用户设置和游戏状态。
+
+`Game`、`World` 等核心类的完整属性和操作已在图 2 中展开，服务层图中不重复绘制，只通过属性类型和方法参数表示依赖关系。`GameOutputCapture` 虽然位于主包，但主要服务于界面和网络模式，因此放在图 3 中展示。入口类 `Main`、`GuiMain`、`ServerMain`、`NetworkClientMain` 只负责启动和参数转发；内部类 `GameState`、`ClientSession` 从略。
+
+
